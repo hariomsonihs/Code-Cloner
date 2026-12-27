@@ -1,6 +1,7 @@
-﻿{
-  "name": "Code Cloner",
+{
+  "name": "Code Cloner Admin",
   "short_name": "Code Cloner",
+  "start_url": "index.html",
   "icons": [
     {
       "src": "android-chrome-192x192.png",
@@ -10,6 +11,11 @@
     {
       "src": "android-chrome-512x512.png",
       "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "code_cloner_logo.png",
+      "sizes": "600x600",
       "type": "image/png"
     }
   ],

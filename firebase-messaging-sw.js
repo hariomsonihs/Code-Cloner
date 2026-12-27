@@ -19,7 +19,8 @@ messaging.onBackgroundMessage((payload) => {
   const { title, body, data } = payload.notification || payload.data || {};
   self.registration.showNotification(title || "Code Cloner", {
     body: body || "",
-    icon: "https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg",
+    icon: "/code_cloner_logo.png",
+    badge: "/favicon-32x32.png",
     data: data || payload.data || {},
     tag: payload.data?.id || "Code Cloner",
     renotify: true,

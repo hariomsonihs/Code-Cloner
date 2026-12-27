@@ -5,6 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { getMessaging, getToken, onMessage } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js";
 import { app } from "./firebase-config.js";
+import { iconSvg, TYPE_LABELS } from "./ui.js";
 
 const VAPID_KEY = "BKC5LpRQPKwiyl3HhNyim_Jo8U5-4vyUUKRpd6EpODTNfp0uf9Fe4tWFZkGy7zBWyUVX2YqJMfDR9Sp57h0QnZk";
 
@@ -24,7 +25,7 @@ function injectBell() {
     </button>
     <div class="notif-panel" id="notifPanel" aria-label="Notification panel">
       <div class="notif-panel-head">
-        <span>🔔 Notifications</span>
+        <span>${iconSvg("bell", 15)} Notifications</span>
         <div style="display:flex;gap:.4rem">
           <button class="small-btn" id="markAllReadBtn" title="Mark all as read">✓ All Read</button>
           <button class="icon-btn" id="closeNotifPanel" aria-label="Close" style="width:30px;height:30px">
@@ -84,12 +85,10 @@ function renderNotifList(notifs) {
     return;
   }
 
-  const categoryIcons = {
-    articles: "📄", tips: "💡", facts: "🔍", projects: "🚀", resources: "🔗",
-  };
-
   list.innerHTML = notifs.map((n) => {
-    const icon = categoryIcons[n.category?.toLowerCase()] || "🔔";
+    const catKey = n.category?.toLowerCase();
+    const icon = iconSvg(catKey || "bell", 18);
+    const catLabel = TYPE_LABELS[catKey] || n.category || "Update";
     const time = n.createdAt?.toDate
       ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(n.createdAt.toDate())
       : "Just now";
@@ -97,13 +96,13 @@ function renderNotifList(notifs) {
       <div class="notif-item${n.read ? " read" : ""}" data-id="${n.id}">
         <div class="notif-icon">${icon}</div>
         <div class="notif-body" onclick="window.__openNotif('${n.id}','${n.url || ""}')">
-          <div class="notif-category">${n.category || "Update"}</div>
+          <div class="notif-category">${escHtml(catLabel)}</div>
           <div class="notif-title">${escHtml(n.title || "New content added")}</div>
           <div class="notif-time">${time}</div>
         </div>
         <div class="notif-actions">
-          ${!n.read ? `<button class="notif-action-btn" title="Mark as read" onclick="window.__markRead('${n.id}')">✓</button>` : ""}
-          <button class="notif-action-btn danger" title="Delete" onclick="window.__deleteNotif('${n.id}')">🗑</button>
+          ${!n.read ? `<button class="notif-action-btn" title="Mark as read" onclick="window.__markRead('${n.id}')">${iconSvg("check", 13)}</button>` : ""}
+          <button class="notif-action-btn danger" title="Delete" onclick="window.__deleteNotif('${n.id}')">${iconSvg("trash", 13)}</button>
         </div>
       </div>`;
   }).join("");
@@ -175,7 +174,7 @@ function showInAppToast(title, body, data) {
   const toast = document.createElement("div");
   toast.className = "push-toast";
   toast.innerHTML = `
-    <div class="push-toast-icon">🔔</div>
+    <div class="push-toast-icon">${iconSvg("bell", 18)}</div>
     <div class="push-toast-text">
       <strong>${escHtml(title || "Code Cloner")}</strong>
       <span>${escHtml(body || "")}</span>

@@ -5,7 +5,7 @@ import {
   query,
   orderBy,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml, initRevealAnimations, initShellNavigation } from "./ui.js";
+import { escapeHtml, initRevealAnimations, initShellNavigation, iconSvg, TYPE_SINGULAR } from "./ui.js";
 import { initNotifications } from "./notifications.js";
 
 const main = document.querySelector("main[data-collection]");
@@ -115,12 +115,12 @@ function cardForArticles(item) {
   const tags = item.tags ? item.tags.split(",").map(t => `<span class="card-tag">${escapeHtml(t.trim())}</span>`).join("") : "";
   return `
     <a class="content-card" href="read.html?type=articles&id=${item.id}">
-      ${banner("banner-article", "📄", item.imageUrl)}
+      ${banner("banner-article", iconSvg("articles", 34), item.imageUrl)}
       <div class="card-top">
         <div class="badge-row">
           <span class="badge">${escapeHtml(item.category || "Article")}</span>
-          ${item.readTime ? `<span class="badge badge-muted">⏱ ${escapeHtml(item.readTime)}</span>` : ""}
-          ${item.views ? `<span class="badge badge-muted">👁 ${item.views}</span>` : ""}
+          ${item.readTime ? `<span class="badge badge-muted">${iconSvg("clock", 12)} ${escapeHtml(item.readTime)}</span>` : ""}
+          ${item.views ? `<span class="badge badge-muted">${iconSvg("eye", 12)} ${item.views}</span>` : ""}
         </div>
         <h3>${escapeHtml(item.title || "Untitled")}</h3>
         <p class="card-desc">${escapeHtml(preview(item.description || item.content || ""))}</p>
@@ -139,14 +139,14 @@ function cardForTips(item) {
   const tags = item.tags ? item.tags.split(",").map(t => `<span class="card-tag">${escapeHtml(t.trim())}</span>`).join("") : "";
   return `
     <a class="content-card" href="read.html?type=tips&id=${item.id}">
-      ${banner("banner-tip", "💡", item.imageUrl)}
+      ${banner("banner-tip", iconSvg("tips", 34), item.imageUrl)}
       <div class="card-top">
         <div class="badge-row">
-          <span class="badge badge-green">Tip</span>
+          <span class="badge badge-green">${TYPE_SINGULAR.tips}</span>
           ${item.category ? `<span class="badge">${escapeHtml(item.category)}</span>` : ""}
-          ${item.readTime ? `<span class="badge badge-muted">⏱ ${escapeHtml(item.readTime)}</span>` : ""}
+          ${item.readTime ? `<span class="badge badge-muted">${iconSvg("clock", 12)} ${escapeHtml(item.readTime)}</span>` : ""}
         </div>
-        <h3>${escapeHtml(item.title || "Tip")}</h3>
+        <h3>${escapeHtml(item.title || TYPE_SINGULAR.tips)}</h3>
         <p class="card-desc">${escapeHtml(preview(item.description || item.body || ""))}</p>
       </div>
       <div class="card-bottom">
@@ -161,19 +161,19 @@ function cardForTips(item) {
 }
 
 function cardForFacts(item) {
-  // Category-based icons
   const categoryIcons = {
-    "Science": "🔬",
-    "Technology": "💻",
-    "History": "🏛️",
-    "Nature": "🌿",
-    "Space": "🚀",
-    "Human Body": "🫀",
-    "Animals": "🐾",
-    "Other": "🔍"
+    "Science": "science",
+    "Technology": "facts",
+    "History": "book",
+    "Nature": "leaf",
+    "Space": "compass",
+    "Human Body": "info",
+    "Animals": "leaf",
+    "Other": "facts"
   };
   
-  const icon = categoryIcons[item.category] || "🔍";
+  const icon = iconSvg(categoryIcons[item.category] || "facts", 44);
+  const thumbIcon = iconSvg(categoryIcons[item.category] || "facts", 22);
   const categoryClass = item.category ? `fact-${item.category.toLowerCase().replace(/\s+/g, '-')}` : "fact-other";
   
   // Strip HTML for teaser
@@ -188,7 +188,7 @@ function cardForFacts(item) {
     ? `<div class="fact-thumbnail-wrapper">
          <img src="${escapeHtml(item.imageUrl)}" alt="" class="fact-thumbnail" loading="lazy"/>
          <div class="fact-thumbnail-overlay">
-           <span class="fact-thumbnail-icon">${icon}</span>
+           <span class="fact-thumbnail-icon">${thumbIcon}</span>
          </div>
        </div>`
     : `<span class="fact-icon-large">${icon}</span>
@@ -206,14 +206,14 @@ function cardForFacts(item) {
           </div>
           <div class="fact-front-body">
             <span class="fact-category-badge">
-              <svg viewBox="0 0 24 24" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-              ${escapeHtml(item.category || "Fact")}
+              ${iconSvg("facts", 12)}
+              ${escapeHtml(item.category || TYPE_SINGULAR.facts)}
             </span>
-            <h3 class="fact-title">${escapeHtml(item.title || "Interesting Fact")}</h3>
+            <h3 class="fact-title">${escapeHtml(item.title || TYPE_SINGULAR.facts)}</h3>
             <p class="fact-teaser">${escapeHtml(teaser)}</p>
             <div class="fact-flip-hint">
               <svg viewBox="0 0 24 24" style="stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
-              Click to reveal full fact
+              Click to reveal full insight
             </div>
           </div>
         </div>
@@ -221,14 +221,14 @@ function cardForFacts(item) {
         <!-- Back Side -->
         <div class="fact-card-back">
           <div class="fact-back-header">
-            <h3 class="fact-back-title">${escapeHtml(item.title || "Fact")}</h3>
+            <h3 class="fact-back-title">${escapeHtml(item.title || TYPE_SINGULAR.facts)}</h3>
             <button class="fact-back-close" onclick="flipFactCard(this.closest('.content-card'), event)">×</button>
           </div>
           <div class="fact-back-content ql-editor">${fullContent}</div>
           ${item.source ? `
             <div class="fact-back-footer">
               <a href="${escapeHtml(item.source)}" target="_blank" rel="noopener" class="fact-source-link" onclick="event.stopPropagation()">
-                <svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/></svg>
+                ${iconSvg("external", 14)}
                 View Source
               </a>
             </div>
@@ -245,13 +245,13 @@ function cardForProjects(item) {
   const repo = item.repoUrl ? `<span class="small-btn small-btn-ghost" data-src="${escapeHtml(item.repoUrl)}">GitHub ↗</span>` : "";
   return `
     <a class="content-card" href="read.html?type=projects&id=${item.id}">
-      ${banner("banner-project", "🚀", item.imageUrl)}
+      ${banner("banner-project", iconSvg("projects", 34), item.imageUrl)}
       <div class="card-top">
         <div class="badge-row">
           ${item.category ? `<span class="badge badge-pink">${escapeHtml(item.category)}</span>` : ""}
           ${item.level ? `<span class="badge badge-purple">${escapeHtml(item.level)}</span>` : ""}
-          ${item.stack ? `<span class="badge">🛠 ${escapeHtml(item.stack)}</span>` : ""}
-          ${fileCount ? `<span class="badge badge-muted">📄 ${fileCount} file${fileCount > 1 ? "s" : ""}</span>` : ""}
+          ${item.stack ? `<span class="badge">${iconSvg("tool", 12)} ${escapeHtml(item.stack)}</span>` : ""}
+          ${fileCount ? `<span class="badge badge-muted">${iconSvg("articles", 12)} ${fileCount} file${fileCount > 1 ? "s" : ""}</span>` : ""}
         </div>
         <h3>${escapeHtml(item.name || "Untitled Project")}</h3>
         <p class="card-desc">${escapeHtml(preview(item.description || ""))}</p>
@@ -273,17 +273,18 @@ function cardForResources(item) {
   
   // Category-based icon mapping
   const categoryIcons = {
-    "Tools": "🛠️",
-    "Library": "📚",
-    "Course": "🎓",
-    "Documentation": "📖",
-    "Tutorial": "🎬",
-    "API": "⚡",
-    "Design": "🎨",
-    "Other": "🔗"
+    "Tools": "tool",
+    "Library": "book",
+    "Course": "courses",
+    "Documentation": "articles",
+    "Tutorial": "play",
+    "API": "zap",
+    "Design": "palette",
+    "Other": "resources"
   };
   
-  const icon = categoryIcons[item.category] || "🔗";
+  const icon = iconSvg(categoryIcons[item.category] || "resources", 44);
+  const thumbIcon = iconSvg(categoryIcons[item.category] || "resources", 24);
   const categoryClass = item.category ? `resource-${item.category.toLowerCase()}` : "resource-other";
   
   // Type badge (Free/Paid/Freemium)
@@ -295,7 +296,7 @@ function cardForResources(item) {
     ? `<div class="resource-thumbnail-wrapper">
          <img src="${escapeHtml(item.imageUrl)}" alt="" class="resource-thumbnail" loading="lazy"/>
          <div class="resource-thumbnail-overlay">
-           <span class="resource-thumbnail-icon">${icon}</span>
+           <span class="resource-thumbnail-icon">${thumbIcon}</span>
          </div>
        </div>`
     : `<span class="resource-icon">${icon}</span>`;
@@ -303,9 +304,9 @@ function cardForResources(item) {
   // Stats (views, rating, etc.)
   const stats = `
     <div class="resource-stats">
-      ${item.views ? `<span class="resource-stat"><span class="resource-stat-icon">👁️</span>${item.views}</span>` : ""}
-      ${item.rating ? `<span class="resource-stat"><span class="resource-stat-icon">⭐</span>${item.rating}</span>` : ""}
-      ${item.category ? `<span class="resource-stat"><span class="resource-stat-icon">📂</span>${escapeHtml(item.category)}</span>` : ""}
+      ${item.views ? `<span class="resource-stat"><span class="resource-stat-icon">${iconSvg("eye", 13)}</span>${item.views}</span>` : ""}
+      ${item.rating ? `<span class="resource-stat"><span class="resource-stat-icon">${iconSvg("star", 13)}</span>${item.rating}</span>` : ""}
+      ${item.category ? `<span class="resource-stat"><span class="resource-stat-icon">${iconSvg("folder", 13)}</span>${escapeHtml(item.category)}</span>` : ""}
     </div>
   `;
   
@@ -342,8 +343,8 @@ function cardForSnippets(item) {
   resourcesData[item.id] = item;
   
   return `
-    <div class="content-card" onclick="openSnippetModal(${JSON.stringify(item).replace(/"/g, '&quot;')})" style="cursor:pointer">
-      ${banner("banner-project", "💻", "")}
+    <div class="content-card" data-snippet-id="${escapeHtml(item.id)}" style="cursor:pointer">
+      ${banner("banner-project", iconSvg("snippets", 34), "")}
       <div class="card-top">
         <div class="badge-row">
           <span class="badge badge-blue">${escapeHtml(item.category || "Snippet")}</span>
@@ -459,7 +460,13 @@ sortSelect?.addEventListener("change", () => { page = 1; render(); });
 
 grid.addEventListener("click", e => {
   const src = e.target.closest("[data-src]");
-  if (src) { e.preventDefault(); e.stopPropagation(); window.open(src.dataset.src, "_blank", "noopener"); }
+  if (src) { e.preventDefault(); e.stopPropagation(); window.open(src.dataset.src, "_blank", "noopener"); return; }
+
+  const snippetCard = e.target.closest("[data-snippet-id]");
+  if (snippetCard && typeof window.openSnippetModal === "function") {
+    const item = resourcesData[snippetCard.dataset.snippetId];
+    if (item) window.openSnippetModal(item);
+  }
 });
 
 const liveQuery = query(collection(db, collectionName), orderBy("createdAt", "desc"));

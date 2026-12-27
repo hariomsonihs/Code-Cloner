@@ -71,6 +71,8 @@ function upsertCanonical(url) {
 
 function setPageSeo({ title, description, keywords }) {
   const absoluteUrl = window.location.href;
+  const brandKw = 'Code Cloner, Hariom Kumar, Hariom Soni, hariomsonihs';
+  const mergedKw = keywords ? `${keywords}, ${brandKw}` : brandKw;
 
   if (title) {
     document.title = title;
@@ -82,10 +84,8 @@ function setPageSeo({ title, description, keywords }) {
     upsertMetaTag('property', 'og:description', description);
     upsertMetaTag('property', 'twitter:description', description);
   }
-  if (keywords) {
-    upsertMetaTag('name', 'keywords', keywords);
-  }
-
+  upsertMetaTag('name', 'keywords', mergedKw);
+  upsertMetaTag('name', 'author', 'Hariom Kumar (Hariom Soni)');
   upsertMetaTag('property', 'og:url', absoluteUrl);
   upsertMetaTag('property', 'twitter:url', absoluteUrl);
   upsertCanonical(absoluteUrl);

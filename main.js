@@ -2,7 +2,7 @@ import { db } from "./firebase-config.js";
 import {
   collection, onSnapshot, query, orderBy, limit, getDocs, where
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml, initRevealAnimations, initShellNavigation } from "./ui.js";
+import { escapeHtml, initRevealAnimations, initShellNavigation, iconSvg, TYPE_SINGULAR, TYPE_LABELS } from "./ui.js";
 import { initNotifications } from "./notifications.js";
 
 initShellNavigation();
@@ -29,7 +29,7 @@ async function loadCounters() {
 loadCounters();
 
 // ── Typing animation ──
-const words = ["live content updates.", "in-depth articles.", "quick tips & tricks.", "hands-on projects.", "fascinating facts.", "curated resources."];
+const words = ["live content updates.", "in-depth articles.", "quick dev tips.", "hands-on projects.", "tech bytes.", "curated resources."];
 let wi = 0, ci = 0, deleting = false;
 const typingEl = document.getElementById("typingText");
 function type() {
@@ -84,7 +84,6 @@ async function loadFeatured() {
 
 function renderFeatured(all) {
   const bannerCls = { articles:"banner-article", tips:"banner-tip", facts:"banner-fact", projects:"banner-project", resources:"banner-resource" };
-  const icons     = { articles:"📄", tips:"💡", facts:"🔍", projects:"🚀", resources:"🔗" };
   const badgeCls  = { articles:"", tips:"badge-green", facts:"badge-orange", projects:"badge-purple", resources:"badge-muted" };
   
   const section = document.getElementById("featuredSection");
@@ -95,16 +94,16 @@ function renderFeatured(all) {
     const desc  = preview(d.description || d.body || d.content || "", 120);
     const imgUrl = d.imageUrl || "";
     return `<a class="content-card" href="read.html?type=${type}&id=${encodeURIComponent(id)}">
-      ${banner(bannerCls[type], icons[type], imgUrl)}
+      ${banner(bannerCls[type], iconSvg(type, 34), imgUrl)}
       <div class="card-top">
         <div class="badge-row">
-          <span class="badge ${badgeCls[type]}">${icons[type]} ${type.charAt(0).toUpperCase()+type.slice(1)}</span>
+          <span class="badge ${badgeCls[type]}">${iconSvg(type, 12)} ${TYPE_LABELS[type] || type}</span>
           ${d.category ? `<span class="badge">${escapeHtml(d.category)}</span>` : ""}
         </div>
         <h3>${escapeHtml(title)}</h3>
         <p class="card-desc">${escapeHtml(desc)}</p>
       </div>
-      <div class="card-bottom"><div class="card-actions"><span class="small-btn">⭐ Read Now →</span></div></div>
+      <div class="card-bottom"><div class="card-actions"><span class="small-btn">${iconSvg("star", 13)} Read Now →</span></div></div>
     </a>`;
   }).join("");
   initSwiper("featuredList", "dotFeatured");
@@ -124,7 +123,6 @@ async function loadTrending() {
 
   const list = document.getElementById("trendingList");
   const types = ["articles","tips","facts","projects","resources"];
-  const typeIcon = { articles:"📄", tips:"💡", facts:"🔍", projects:"🚀", resources:"🔗" };
   let all = [];
   
   for (const t of types) {
@@ -153,16 +151,15 @@ async function loadTrending() {
 
 function renderTrending(top) {
   const list = document.getElementById("trendingList");
-  const typeIcon = { articles:"📄", tips:"💡", facts:"🔍", projects:"🚀", resources:"🔗" };
   
   list.innerHTML = top.map((item, i) => `
     <a class="trending-item" href="read.html?type=${item.type}&id=${item.id}">
       <span class="trending-rank">#${i+1}</span>
       <div class="trending-info">
         <div class="trending-title">${escapeHtml(item.title)}</div>
-        <div class="trending-meta">${typeIcon[item.type]} ${item.type} ${item.category ? "· "+escapeHtml(item.category) : ""}</div>
+        <div class="trending-meta">${iconSvg(item.type, 13)} ${TYPE_LABELS[item.type] || item.type} ${item.category ? "· "+escapeHtml(item.category) : ""}</div>
       </div>
-      <span class="trending-views">👁 ${item.views}</span>
+      <span class="trending-views">${iconSvg("eye", 14)} ${item.views}</span>
     </a>`).join("");
 }
 setTimeout(() => loadTrending(), 400);
@@ -205,9 +202,9 @@ function watchLatest(col, listId, lim, renderer, dotsId) {
 
 watchLatest("articles","latestArticles",3,(id,d) => `
   <a class="content-card" href="read.html?type=articles&id=${encodeURIComponent(id)}">
-    ${banner("banner-article","📄",d.imageUrl)}
+    ${banner("banner-article", iconSvg("articles", 34), d.imageUrl)}
     <div class="card-top">
-      <div class="badge-row"><span class="badge">${escapeHtml(d.category||"Article")}</span>${d.readTime?`<span class="badge badge-muted">⏱ ${escapeHtml(d.readTime)}</span>`:""}</div>
+      <div class="badge-row"><span class="badge">${escapeHtml(d.category||"Article")}</span>${d.readTime?`<span class="badge badge-muted">${iconSvg("clock", 12)} ${escapeHtml(d.readTime)}</span>`:""}</div>
       <h3>${escapeHtml(d.title||"Untitled")}</h3>
       <p class="card-desc">${escapeHtml(preview(d.description||d.content||""))}</p>
     </div>
@@ -216,10 +213,10 @@ watchLatest("articles","latestArticles",3,(id,d) => `
 
 watchLatest("tips","latestTips",3,(id,d) => `
   <a class="content-card" href="read.html?type=tips&id=${encodeURIComponent(id)}">
-    ${banner("banner-tip","💡",d.imageUrl)}
+    ${banner("banner-tip", iconSvg("tips", 34), d.imageUrl)}
     <div class="card-top">
-      <div class="badge-row"><span class="badge badge-green">Tip</span>${d.category?`<span class="badge">${escapeHtml(d.category)}</span>`:""}${d.readTime?`<span class="badge badge-muted">⏱ ${escapeHtml(d.readTime)}</span>`:""}</div>
-      <h3>${escapeHtml(d.title||"Tip")}</h3>
+      <div class="badge-row"><span class="badge badge-green">${TYPE_SINGULAR.tips}</span>${d.category?`<span class="badge">${escapeHtml(d.category)}</span>`:""}${d.readTime?`<span class="badge badge-muted">${iconSvg("clock", 12)} ${escapeHtml(d.readTime)}</span>`:""}</div>
+      <h3>${escapeHtml(d.title||TYPE_SINGULAR.tips)}</h3>
       <p class="card-desc">${escapeHtml(preview(d.description||d.body||""))}</p>
     </div>
     <div class="card-bottom"><div class="card-actions"><span class="small-btn">Read more →</span></div></div>
@@ -227,10 +224,10 @@ watchLatest("tips","latestTips",3,(id,d) => `
 
 watchLatest("facts","latestFacts",3,(id,d) => `
   <a class="content-card" href="read.html?type=facts&id=${encodeURIComponent(id)}">
-    ${banner("banner-fact","🔍",d.imageUrl)}
+    ${banner("banner-fact", iconSvg("facts", 34), d.imageUrl)}
     <div class="card-top">
-      <div class="badge-row"><span class="badge badge-orange">Fact</span>${d.category?`<span class="badge">${escapeHtml(d.category)}</span>`:""}</div>
-      <h3>${escapeHtml(d.title||"Fact")}</h3>
+      <div class="badge-row"><span class="badge badge-orange">${TYPE_SINGULAR.facts}</span>${d.category?`<span class="badge">${escapeHtml(d.category)}</span>`:""}</div>
+      <h3>${escapeHtml(d.title||TYPE_SINGULAR.facts)}</h3>
       <p class="card-desc">${escapeHtml(preview(d.body||""))}</p>
     </div>
     <div class="card-bottom"><div class="card-actions"><span class="small-btn">Read more →</span></div></div>
@@ -238,9 +235,9 @@ watchLatest("facts","latestFacts",3,(id,d) => `
 
 watchLatest("projects","latestProjects",3,(id,d) => `
   <a class="content-card" href="read.html?type=projects&id=${encodeURIComponent(id)}">
-    ${banner("banner-project","🚀",d.imageUrl)}
+    ${banner("banner-project", iconSvg("projects", 34), d.imageUrl)}
     <div class="card-top">
-      <div class="badge-row">${d.level?`<span class="badge badge-purple">${escapeHtml(d.level)}</span>`:""}${d.stack?`<span class="badge">🛠 ${escapeHtml(d.stack)}</span>`:""}</div>
+      <div class="badge-row">${d.level?`<span class="badge badge-purple">${escapeHtml(d.level)}</span>`:""}${d.stack?`<span class="badge">${iconSvg("tool", 12)} ${escapeHtml(d.stack)}</span>`:""}</div>
       <h3>${escapeHtml(d.name||"Untitled Project")}</h3>
       <p class="card-desc">${escapeHtml(preview(d.description||""))}</p>
     </div>

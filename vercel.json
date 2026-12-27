@@ -1,6 +1,7 @@
 {
   "rewrites": [
-    { "source": "/env-config.js", "destination": "/api/env-config" }
+    { "source": "/env-config.js", "destination": "/api/env-config" },
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" }
   ],
   "redirects": [
     {

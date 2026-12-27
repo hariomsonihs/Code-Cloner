@@ -1226,8 +1226,16 @@ function initAssistant() {
   });
 }
 
+function syncActiveFooterLink() {
+  const activePage = window.location.pathname.split("/").pop() || "index.html";
+  document.querySelectorAll(".site-footer-links a").forEach((link) => {
+    link.classList.toggle("active", (link.getAttribute("href") || "") === activePage);
+  });
+}
+
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initAssistant);
+  document.addEventListener('DOMContentLoaded', () => { syncActiveFooterLink(); initAssistant(); });
 } else {
+  syncActiveFooterLink();
   initAssistant();
 }

@@ -2,7 +2,7 @@ import { db } from "./firebase-config.js";
 import { doc, getDoc, updateDoc, increment, collection, query, where, limit, getDocs, setDoc, addDoc, onSnapshot, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { app } from "./firebase-config.js";
-import { escapeHtml, formatDate, initShellNavigation } from "./ui.js";
+import { escapeHtml, formatDate, initShellNavigation, iconSvg, TYPE_LABELS, TYPE_SINGULAR } from "./ui.js";
 import { initNotifications } from "./notifications.js";
 
 initShellNavigation();
@@ -22,7 +22,7 @@ const progressBar = document.getElementById("readProgress");
 // Back button
 const backMap = { articles:"articles.html", tips:"tips.html", facts:"facts.html", projects:"projects.html", resources:"resources.html" };
 backBtn.href = backMap[type] || "articles.html";
-backBtn.textContent = "← Back to " + (type.charAt(0).toUpperCase() + type.slice(1));
+backBtn.textContent = "← Back to " + (TYPE_LABELS[type] || (type.charAt(0).toUpperCase() + type.slice(1)));
 
 // ── Reading Progress Bar ──
 window.addEventListener("scroll", () => {
@@ -96,7 +96,7 @@ async function incrementViews() {
 
 function displayViews(count) {
   document.querySelectorAll(".views-badge").forEach(el => {
-    el.textContent = `👁 ${count} views`;
+    el.innerHTML = `${iconSvg("eye", 13)} ${count} views`;
     el.style.display = "inline-flex";
   });
 }
@@ -114,14 +114,13 @@ async function loadRelated(category, currentId) {
     const dots = document.getElementById("relatedDots");
     const titleField = type === "projects" ? "name" : "title";
     const bannerMap = { articles:"banner-article", tips:"banner-tip", facts:"banner-fact", projects:"banner-project", resources:"banner-resource" };
-    const iconMap = { articles:"📄", tips:"💡", facts:"🔍", projects:"🚀", resources:"🔗" };
     grid.innerHTML = items.map(d => {
       const data = d.data();
       const hasImage = data.imageUrl && data.imageUrl.trim();
       const bannerHTML = hasImage
         ? `<div class="card-banner card-banner-img"><img src="${escapeHtml(data.imageUrl)}" alt="" loading="lazy" onerror="this.parentElement.classList.remove('card-banner-img');this.remove()"/></div>`
         : `<div class="card-banner ${bannerMap[type] || 'banner-article'}">
-             <span class="card-banner-icon">${iconMap[type] || "📄"}</span>
+             <span class="card-banner-icon">${iconSvg(type, 32)}</span>
              <div class="card-banner-shape"></div>
            </div>`;
       return `<a class="content-card" href="read.html?type=${type}&id=${d.id}">
@@ -422,17 +421,22 @@ function renderArticle(data) {
   const tags = data.tags ? data.tags.split(",").map(t => t.trim()).filter(Boolean) : [];
   
   // Update meta tags for SEO
-  updateMetaTags(data.title, data.description || data.content?.substring(0, 160) || "", data.imageUrl);
+  updateMetaTags(data.title, data.description || data.content?.substring(0, 160) || "", data.imageUrl, {
+    tags: data.tags,
+    category: data.category,
+    type: "articles",
+    createdAt: data.createdAt,
+  });
   
   card.innerHTML = `
     <div class="badge-row">
       ${data.category ? `<span class="badge">${esc(data.category)}</span>` : ""}
-      ${data.readTime ? `<span class="badge">⏱ ${esc(data.readTime)}</span>` : ""}
+      ${data.readTime ? `<span class="badge">${iconSvg("clock", 12)} ${esc(data.readTime)}</span>` : ""}
     </div>
     <h1>${esc(data.title)}</h1>
     <div class="read-meta">
-      ${data.createdAt ? `<span>📅 ${formatDate(data.createdAt)}</span>` : ""}
-      ${data.readTime ? `<span>⏱ ${esc(data.readTime)}</span>` : ""}
+      ${data.createdAt ? `<span>${iconSvg("calendar", 13)} ${formatDate(data.createdAt)}</span>` : ""}
+      ${data.readTime ? `<span>${iconSvg("clock", 13)} ${esc(data.readTime)}</span>` : ""}
       <span class="views-badge" style="display:none"></span>
       ${AUTHOR_HTML}
     </div>
@@ -450,16 +454,21 @@ function renderArticle(data) {
 
 function renderTip(data) {
   // Update meta tags for SEO
-  updateMetaTags(data.title, data.description || data.body?.substring(0, 160) || "", data.imageUrl);
+  updateMetaTags(data.title, data.description || data.body?.substring(0, 160) || "", data.imageUrl, {
+    tags: data.tags,
+    category: data.category,
+    type: "tips",
+    createdAt: data.createdAt,
+  });
   
   card.innerHTML = `
     <div class="badge-row">
       ${data.category ? `<span class="badge">${esc(data.category)}</span>` : ""}
-      <span class="badge">💡 Tip</span>
+      <span class="badge">${iconSvg("tips", 12)} ${TYPE_SINGULAR.tips}</span>
     </div>
     <h1>${esc(data.title)}</h1>
     <div class="read-meta">
-      ${data.createdAt ? `<span>📅 ${formatDate(data.createdAt)}</span>` : ""}
+      ${data.createdAt ? `<span>${iconSvg("calendar", 13)} ${formatDate(data.createdAt)}</span>` : ""}
       <span class="views-badge" style="display:none"></span>
       ${AUTHOR_HTML}
     </div>
@@ -482,18 +491,23 @@ function renderTip(data) {
 
 function renderFact(data) {
   // Update meta tags for SEO
-  updateMetaTags(data.title, data.description || data.body?.substring(0, 160) || "", data.imageUrl);
+  updateMetaTags(data.title, data.description || data.body?.substring(0, 160) || "", data.imageUrl, {
+    tags: data.tags,
+    category: data.category,
+    type: "facts",
+    createdAt: data.createdAt,
+  });
   
   card.innerHTML = `
     <div class="badge-row">
       ${data.category ? `<span class="badge">${esc(data.category)}</span>` : ""}
-      <span class="badge">🔍 Fact</span>
+      <span class="badge">${iconSvg("facts", 12)} ${TYPE_SINGULAR.facts}</span>
     </div>
     <h1>${esc(data.title)}</h1>
     <div class="read-meta">
-      ${data.createdAt ? `<span>📅 ${formatDate(data.createdAt)}</span>` : ""}
+      ${data.createdAt ? `<span>${iconSvg("calendar", 13)} ${formatDate(data.createdAt)}</span>` : ""}
       <span class="views-badge" style="display:none"></span>
-      ${data.source ? `<span>🔗 <a href="${esc(data.source)}" target="_blank" rel="noopener" style="color:var(--brand-2)">Source</a></span>` : ""}
+      ${data.source ? `<span>${iconSvg("resources", 13)} <a href="${esc(data.source)}" target="_blank" rel="noopener" style="color:var(--brand-2)">Source</a></span>` : ""}
       ${AUTHOR_HTML}
     </div>
     <div class="read-body ql-editor" id="factBodyHtml"></div>
@@ -509,7 +523,13 @@ function renderFact(data) {
 
 function renderProject(data) {
   // Update meta tags for SEO
-  updateMetaTags(data.name, data.description?.substring(0, 160) || "", data.imageUrl);
+  updateMetaTags(data.name, data.description?.substring(0, 160) || "", data.imageUrl, {
+    tags: data.tags,
+    category: data.category,
+    stack: data.stack,
+    type: "projects",
+    createdAt: data.createdAt,
+  });
   
   // Support old single `code` field + new `codeFiles` array
   const files = (data.codeFiles && data.codeFiles.length)
@@ -533,7 +553,7 @@ function renderProject(data) {
             <div class="proj-code-bar">
               <span class="proj-code-filename">${esc(f.name)}</span>
               <button class="proj-copy-btn" data-idx="${i}">Copy</button>
-              <button class="proj-dl-btn" data-idx="${i}">⬇ Download</button>
+              <button class="proj-dl-btn" data-idx="${i}">${iconSvg("download", 13)} Download</button>
             </div>
             <pre class="proj-pre"><code>${esc(f.code)}</code></pre>
           </div>`).join("")}
@@ -544,11 +564,11 @@ function renderProject(data) {
     <div class="badge-row">
       ${data.category ? `<span class="badge badge-pink">${esc(data.category)}</span>` : ""}
       ${data.level ? `<span class="badge">${esc(data.level)}</span>` : ""}
-      ${data.stack ? `<span class="badge">🛠 ${esc(data.stack)}</span>` : ""}
+      ${data.stack ? `<span class="badge">${iconSvg("tool", 12)} ${esc(data.stack)}</span>` : ""}
     </div>
     <h1>${esc(data.name)}</h1>
     <div class="read-meta">
-      ${data.createdAt ? `<span>📅 ${formatDate(data.createdAt)}</span>` : ""}
+      ${data.createdAt ? `<span>${iconSvg("calendar", 13)} ${formatDate(data.createdAt)}</span>` : ""}
       <span class="views-badge" style="display:none"></span>
       ${AUTHOR_HTML}
     </div>
@@ -627,7 +647,12 @@ function renderProject(data) {
 
 function renderResource(data) {
   // Update meta tags for SEO
-  updateMetaTags(data.title, data.description?.substring(0, 160) || "", data.imageUrl);
+  updateMetaTags(data.title, data.description?.substring(0, 160) || "", data.imageUrl, {
+    tags: data.tags,
+    category: data.category,
+    type: "resources",
+    createdAt: data.createdAt,
+  });
   
   card.innerHTML = `
     <div class="badge-row">
@@ -636,9 +661,9 @@ function renderResource(data) {
     </div>
     <h1>${esc(data.title)}</h1>
     <div class="read-meta">
-      ${data.createdAt ? `<span>📅 ${formatDate(data.createdAt)}</span>` : ""}
+      ${data.createdAt ? `<span>${iconSvg("calendar", 13)} ${formatDate(data.createdAt)}</span>` : ""}
       <span class="views-badge" style="display:none"></span>
-      ${data.url ? `<a href="${esc(data.url)}" target="_blank" rel="noopener" style="color:var(--brand-2)">🔗 Open Resource</a>` : ""}
+      ${data.url ? `<a href="${esc(data.url)}" target="_blank" rel="noopener" style="color:var(--brand-2)">${iconSvg("external", 13)} Open Resource</a>` : ""}
       ${AUTHOR_HTML}
     </div>
     <div class="read-body ql-editor" id="resourceBodyHtml"></div>
@@ -663,35 +688,54 @@ function renderError(msg) {
   `;
 }
 
-const AUTHOR_HTML = `<span>✍️ <a href="https://linkedin.com/in/hariomsonihs" target="_blank" rel="noopener" style="color:var(--brand-2);font-weight:600;text-decoration:none">Hariom Kumar</a></span>`;
+const AUTHOR_HTML = `<span>✍️ <a href="https://linkedin.com/in/hariomsonihs" target="_blank" rel="noopener me" style="color:var(--brand-2);font-weight:600;text-decoration:none">Hariom Kumar</a></span>`;
 
 // Update meta tags dynamically for SEO
-function updateMetaTags(title, description, imageUrl) {
+function updateMetaTags(title, description, imageUrl, extra = {}) {
   const fullTitle = `${title} | Code Cloner`;
-  const cleanDesc = description.replace(/<[^>]*>/g, "").substring(0, 160);
+  const cleanDesc = String(description || "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().substring(0, 160);
   const fullUrl = `${location.origin}${location.pathname}${location.search}`;
   const imgUrl = imageUrl || `${location.origin}/code_cloner_logo.jpeg`;
-  
+
+  const kwParts = [
+    title,
+    extra.category,
+    extra.stack,
+    ...(extra.tags ? String(extra.tags).split(",").map(t => t.trim()) : []),
+    "Code Cloner",
+    "Hariom Kumar",
+    "Hariom Soni",
+    "hariomsonihs",
+    "programming",
+    "web development",
+    "tutorial",
+  ].filter(Boolean);
+  const uniqueKw = [...new Set(kwParts)].join(", ");
+
   // Update title
   document.title = fullTitle;
-  
+
   // Update or create meta tags
   setMeta("description", cleanDesc);
-  setMeta("keywords", `${title}, programming, web development, coding, tutorial`);
-  
+  setMeta("keywords", uniqueKw);
+  setMeta("author", "Hariom Kumar (Hariom Soni)");
+  setMeta("robots", "index, follow, max-image-preview:large, max-snippet:-1");
+
   // Open Graph
+  setMeta("og:site_name", "Code Cloner", "property");
   setMeta("og:title", fullTitle, "property");
   setMeta("og:description", cleanDesc, "property");
   setMeta("og:url", fullUrl, "property");
   setMeta("og:image", imgUrl, "property");
   setMeta("og:type", "article", "property");
-  
+  setMeta("article:author", "Hariom Kumar", "property");
+
   // Twitter
   setMeta("twitter:title", fullTitle, "property");
   setMeta("twitter:description", cleanDesc, "property");
   setMeta("twitter:image", imgUrl, "property");
   setMeta("twitter:card", "summary_large_image", "property");
-  
+
   // Canonical URL
   let canonical = document.querySelector('link[rel="canonical"]');
   if (!canonical) {
@@ -700,6 +744,55 @@ function updateMetaTags(title, description, imageUrl) {
     document.head.appendChild(canonical);
   }
   canonical.href = fullUrl;
+
+  // Dynamic JSON-LD Structured Data
+  let publishedIso;
+  try {
+    const dt = typeof extra.createdAt?.toDate === "function" ? extra.createdAt.toDate() : (extra.createdAt ? new Date(extra.createdAt) : null);
+    if (dt && !Number.isNaN(dt.getTime())) publishedIso = dt.toISOString();
+  } catch {}
+
+  const schemaType = extra.type === "projects" ? "SoftwareSourceCode" : "TechArticle";
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": schemaType,
+    "headline": title,
+    "name": title,
+    "description": cleanDesc,
+    "image": imgUrl,
+    "url": fullUrl,
+    "mainEntityOfPage": fullUrl,
+    "keywords": uniqueKw,
+    ...(publishedIso ? { "datePublished": publishedIso } : {}),
+    "author": {
+      "@type": "Person",
+      "name": "Hariom Kumar",
+      "alternateName": ["Hariom Soni", "hariomsonihs"],
+      "url": `${location.origin}/about.html`,
+      "sameAs": [
+        "https://github.com/hariomsonihs",
+        "https://linkedin.com/in/hariomsonihs",
+        "https://instagram.com/hariomsonihs"
+      ]
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Code Cloner",
+      "url": `${location.origin}/`,
+      "logo": {
+        "@type": "ImageObject",
+        "url": `${location.origin}/code_cloner_logo.png`
+      }
+    }
+  };
+  let ldScript = document.getElementById("dynamicJsonLd");
+  if (!ldScript) {
+    ldScript = document.createElement("script");
+    ldScript.type = "application/ld+json";
+    ldScript.id = "dynamicJsonLd";
+    document.head.appendChild(ldScript);
+  }
+  ldScript.textContent = JSON.stringify(jsonLd);
 }
 
 function setMeta(name, content, attr = "name") {
