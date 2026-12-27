@@ -130,11 +130,11 @@ a {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.72);
   box-shadow: var(--shadow);
-  padding: 0.68rem 0.88rem;
+  padding: 0.58rem 0.85rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.65rem;
   flex-shrink: 0;
   align-self: center;
 }
@@ -142,7 +142,9 @@ a {
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.55rem;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .brand-dot {
@@ -163,30 +165,40 @@ a {
 
 .brand strong {
   display: block;
-  font-size: 1rem;
+  font-size: 0.98rem;
+  line-height: 1.18;
+  white-space: nowrap;
 }
 
 .brand small {
   display: block;
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: 0.74rem;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .desktop-nav {
   display: flex;
   align-items: center;
-  gap: 0.34rem;
+  justify-content: center;
+  gap: 0.24rem;
+  flex: 1;
+  min-width: 0;
 }
 
 .nav-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: .32rem;
+  gap: .28rem;
   border-radius: 999px;
   color: #2d446f;
+  font-size: 0.9rem;
   font-weight: 500;
-  padding: 0.52rem 0.84rem;
+  padding: 0.46rem 0.68rem;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: 0.24s ease;
 }
 
@@ -1635,7 +1647,67 @@ a {
   transform: translateY(0);
 }
 
+@media (max-width: 1180px) {
+  .topbar {
+    padding: 0.5rem 0.7rem;
+    gap: 0.45rem;
+  }
+
+  .brand {
+    gap: 0.48rem;
+  }
+
+  .brand-logo {
+    width: 30px;
+    height: 30px;
+  }
+
+  .brand strong {
+    font-size: 0.92rem;
+  }
+
+  .brand small {
+    font-size: 0.7rem;
+  }
+
+  .desktop-nav {
+    gap: 0.12rem;
+  }
+
+  .desktop-nav .nav-link {
+    font-size: 0.82rem;
+    padding: 0.4rem 0.5rem;
+    gap: 0.22rem;
+  }
+
+  .desktop-nav .nav-link svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .topbar .icon-btn {
+    width: 38px;
+    height: 38px;
+  }
+}
+
 @media (max-width: 980px) {
+  .topbar {
+    gap: 0.45rem;
+  }
+
+  .topbar .brand {
+    margin-right: auto;
+  }
+
+  .desktop-nav {
+    display: none;
+  }
+
+  .menu-btn {
+    display: grid;
+  }
+
   .grid,
   .grid.two {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1655,7 +1727,7 @@ a {
     top: 0.42rem;
     border-radius: 20px;
     padding: 0.52rem 0.65rem;
-    gap: 0.5rem;
+    gap: 0.42rem;
   }
 
   .brand strong {
@@ -1671,16 +1743,12 @@ a {
     height: 28px;
   }
 
+  .topbar .icon-btn,
   .icon-btn {
     width: 36px;
     height: 36px;
   }
 
-  .desktop-nav {
-    display: none;
-  }
-
-  .menu-btn,
   .bottom-nav {
     display: flex;
   }
