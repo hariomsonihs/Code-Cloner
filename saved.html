@@ -183,6 +183,10 @@
 
     <script type="module">
       import { initShellNavigation, initRevealAnimations, iconSvg, TYPE_LABELS } from "./ui.js";
+      import { app, db } from "./firebase-config.js";
+      import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+      import { doc, setDoc, onSnapshot, collection, query, orderBy, limit, getDocs, where, deleteDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
       initShellNavigation();
       initRevealAnimations();
 
@@ -193,8 +197,58 @@
       const historyGrid = document.getElementById("historyGrid");
       const historySectionTitle = document.getElementById("historySectionTitle");
 
+      let activeUid = null;
+      let unsubBookmarks = null;
+      let unsubHistory = null;
+
       function getBookmarks() { try { return JSON.parse(localStorage.getItem(BKEY) || "[]"); } catch { return []; } }
+      function saveBookmarksLocal(arr) { localStorage.setItem(BKEY, JSON.stringify((Array.isArray(arr) ? arr : []).slice(-200))); }
       function getHistory() { try { return JSON.parse(localStorage.getItem(HKEY) || "[]"); } catch { return []; } }
+      function saveHistoryLocal(arr) { localStorage.setItem(HKEY, JSON.stringify((Array.isArray(arr) ? arr : []).slice(0, 100))); }
+
+      function mergeBookmarkLists(localArr, remoteArr) {
+        const map = new Map();
+        [...(Array.isArray(remoteArr) ? remoteArr : []), ...(Array.isArray(localArr) ? localArr : [])].forEach(b => {
+          if (!b || !b.id || !b.type) return;
+          const key = `${b.type}:${b.id}`;
+          const prev = map.get(key);
+          const ts = Number(b.savedAt || 0);
+          if (!prev || ts >= Number(prev.savedAt || 0)) {
+            map.set(key, { id: b.id, type: b.type, title: b.title || prev?.title || "", savedAt: ts || Date.now() });
+          }
+        });
+        return [...map.values()].sort((a, b) => Number(a.savedAt || 0) - Number(b.savedAt || 0)).slice(-200);
+      }
+
+      function mergeHistoryLists(localArr, remoteArr) {
+        const map = new Map();
+        [...(Array.isArray(localArr) ? localArr : []), ...(Array.isArray(remoteArr) ? remoteArr : [])].forEach(h => {
+          if (!h || !h.id || !h.type) return;
+          const key = `${h.type}:${h.id}`;
+          const prev = map.get(key);
+          const ts = Number(h.readAt || 0);
+          if (!prev || ts >= Number(prev.readAt || 0)) {
+            map.set(key, {
+              id: h.id,
+              type: h.type,
+              title: h.title || prev?.title || "Untitled",
+              category: h.category || prev?.category || "",
+              imageUrl: h.imageUrl || prev?.imageUrl || "",
+              readAt: ts || Date.now()
+            });
+          }
+        });
+        return [...map.values()].sort((a, b) => Number(b.readAt || 0) - Number(a.readAt || 0)).slice(0, 100);
+      }
+
+      async function pushBookmarksToCloud(arr) {
+        if (!activeUid) return;
+        try {
+          await setDoc(doc(db, "users", activeUid), { bookmarks: arr.slice(-200) }, { merge: true });
+        } catch (e) {
+          console.warn("Bookmark sync failed:", e);
+        }
+      }
 
       const typeLabel = TYPE_LABELS;
       const typeColor = { articles:"var(--brand-2)", tips:"var(--brand-1)", facts:"var(--warn)", projects:"#8b5cf6", resources:"#06b6d4" };
@@ -221,7 +275,6 @@
           chip.addEventListener("click", () => {
             const t = chip.dataset.type;
             if (activeType === t) {
-              // Same chip dobara click → close
               activeType = null;
               historySection.style.display = "none";
             } else {
@@ -264,14 +317,21 @@
         renderStats();
       });
 
-      document.getElementById("clearHistoryBtn").addEventListener("click", () => {
+      document.getElementById("clearHistoryBtn").addEventListener("click", async () => {
         if (!activeType) return;
         if (!confirm(`${typeLabel[activeType]} history clear karein?`)) return;
-        const hist = getHistory().filter(h => h.type !== activeType);
-        localStorage.setItem(HKEY, JSON.stringify(hist));
+        const targetType = activeType;
+        const hist = getHistory().filter(h => h.type !== targetType);
+        saveHistoryLocal(hist);
         historySection.style.display = "none";
         activeType = null;
         renderStats();
+        if (activeUid) {
+          try {
+            const snap = await getDocs(query(collection(db, "users", activeUid, "history"), where("type", "==", targetType)));
+            await Promise.all(snap.docs.map(d => deleteDoc(d.ref)));
+          } catch {}
+        }
       });
 
       // ── Bookmarks ────────────────────────────────────────────────────────────
@@ -304,12 +364,75 @@
 
       window.removeBm = function(id, type) {
         const bms = getBookmarks().filter(b => !(b.id === id && b.type === type));
-        localStorage.setItem(BKEY, JSON.stringify(bms));
+        saveBookmarksLocal(bms);
+        pushBookmarksToCloud(bms);
         render();
       };
 
       document.getElementById("clearAllBtn").addEventListener("click", () => {
-        if (confirm("Saare saved items remove karein?")) { localStorage.removeItem(BKEY); render(); }
+        if (confirm("Saare saved items remove karein?")) {
+          saveBookmarksLocal([]);
+          pushBookmarksToCloud([]);
+          render();
+        }
+      });
+
+      // ── Live Cloud Sync (Bookmarks & Reading History) ────────────────────────
+      const auth = getAuth(app);
+      onAuthStateChanged(auth, (user) => {
+        if (unsubBookmarks) { unsubBookmarks(); unsubBookmarks = null; }
+        if (unsubHistory) { unsubHistory(); unsubHistory = null; }
+        activeUid = user?.uid || null;
+        if (!activeUid) return;
+
+        let bmSeeded = false;
+        unsubBookmarks = onSnapshot(doc(db, "users", activeUid), (snap) => {
+          const hasField = snap.exists() && Array.isArray(snap.data()?.bookmarks);
+          const remote = hasField ? snap.data().bookmarks : null;
+          if (!bmSeeded) {
+            bmSeeded = true;
+            const local = getBookmarks();
+            if (remote === null) {
+              if (local.length) pushBookmarksToCloud(local);
+            } else {
+              const merged = mergeBookmarkLists(local, remote);
+              saveBookmarksLocal(merged);
+              const remoteSet = new Set(remote.map(b => `${b.type}:${b.id}`));
+              const mergedSet = new Set(merged.map(b => `${b.type}:${b.id}`));
+              if (mergedSet.size !== remoteSet.size || [...mergedSet].some(k => !remoteSet.has(k))) {
+                pushBookmarksToCloud(merged);
+              }
+            }
+          } else if (remote !== null) {
+            saveBookmarksLocal(remote);
+          }
+          render();
+        }, () => {});
+
+        unsubHistory = onSnapshot(
+          query(collection(db, "users", activeUid, "history"), orderBy("viewedAt", "desc"), limit(100)),
+          (snap) => {
+            const remoteHist = snap.docs.map(d => {
+              const data = d.data() || {};
+              const ts = data.viewedAt?.toMillis ? data.viewedAt.toMillis() : (data.viewedAt?.seconds ? data.viewedAt.seconds * 1000 : Date.now());
+              return {
+                id: data.contentId || d.id,
+                type: data.type || "articles",
+                title: data.title || "Untitled",
+                category: data.category || "",
+                imageUrl: data.imageUrl || "",
+                readAt: ts
+              };
+            });
+            if (remoteHist.length) {
+              const merged = mergeHistoryLists(getHistory(), remoteHist);
+              saveHistoryLocal(merged);
+              renderStats();
+              if (activeType) showHistory(activeType);
+            }
+          },
+          () => {}
+        );
       });
 
       renderStats();

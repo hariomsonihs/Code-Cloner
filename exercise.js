@@ -1,6 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
-import { getFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, increment, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
+import { getFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, increment, serverTimestamp, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
 
 const firebaseConfig = window.__env || {};
 const app = initializeApp(firebaseConfig);
@@ -182,13 +182,106 @@ async function ensureEnrollmentState() {
   }
 }
 
-async function syncCourseProgressToFirebase({ ensureEnrollment = false } = {}) {
+let unsubscribeEnrollmentSync = null;
+let enrollmentSyncUid = '';
+let enrollmentSyncReady = false;
+let pendingLegacySeed = false;
+
+function getCompletedKeysForCurrentCourse() {
+  const prefix = `${categoryId}_${courseId}_`;
+  return [...completedExerciseKeys]
+    .filter((key) => typeof key === 'string' && key.startsWith(prefix))
+    .sort();
+}
+
+function replaceCompletedKeysForCurrentCourse(remoteKeys) {
+  const prefix = `${categoryId}_${courseId}_`;
+  const next = new Set([...completedExerciseKeys].filter((key) => !(typeof key === 'string' && key.startsWith(prefix))));
+  (Array.isArray(remoteKeys) ? remoteKeys : []).forEach((key) => {
+    if (typeof key === 'string' && key.trim()) next.add(key.trim());
+  });
+  completedExerciseKeys = next;
+  persistCompletedExerciseKeys();
+}
+
+function subscribeEnrollmentProgressSync({ force = false } = {}) {
+  if (!currentUser?.uid || !courseId) return Promise.resolve();
+  if (!force && unsubscribeEnrollmentSync && enrollmentSyncUid === currentUser.uid) {
+    return Promise.resolve();
+  }
+  if (unsubscribeEnrollmentSync) {
+    unsubscribeEnrollmentSync();
+    unsubscribeEnrollmentSync = null;
+  }
+
+  enrollmentSyncUid = currentUser.uid;
+  enrollmentSyncReady = false;
+  pendingLegacySeed = false;
+  let seededLegacy = false;
+  const enrollRef = doc(db, 'users', currentUser.uid, 'enrollments', courseId);
+
+  return new Promise((resolve) => {
+    let resolved = false;
+    const finishInit = () => {
+      if (!resolved) {
+        resolved = true;
+        resolve();
+      }
+    };
+
+    unsubscribeEnrollmentSync = onSnapshot(enrollRef, async (snap) => {
+      if (!snap.exists()) {
+        enrollmentCheckState = { uid: currentUser.uid, exists: false };
+        enrollmentSyncReady = true;
+        finishInit();
+        return;
+      }
+
+      enrollmentCheckState = { uid: currentUser.uid, exists: true };
+      const data = snap.data() || {};
+      if (Array.isArray(data.completedKeys)) {
+        pendingLegacySeed = false;
+        replaceCompletedKeysForCurrentCourse(data.completedKeys);
+        if (allExercises.length) {
+          renderExerciseList();
+          updateProgressUI();
+          updateMarkCompleteButton();
+        }
+      } else if (!seededLegacy) {
+        seededLegacy = true;
+        const localKeys = getCompletedKeysForCurrentCourse();
+        if (localKeys.length > 0) {
+          if (allExercises.length > 0) {
+            await syncCourseProgressToFirebase({ isUserToggle: true });
+          } else {
+            pendingLegacySeed = true;
+          }
+        }
+      }
+
+      enrollmentSyncReady = true;
+      finishInit();
+    }, (err) => {
+      console.error('Realtime exercise progress sync error:', err);
+      enrollmentSyncReady = true;
+      finishInit();
+    });
+  });
+}
+
+async function syncCourseProgressToFirebase({ ensureEnrollment = false, isUserToggle = false } = {}) {
   if (!currentUser?.uid || !categoryId || !courseId || !allExercises.length) return;
+  if (!isUserToggle && !enrollmentSyncReady) return;
 
   try {
     let isEnrolled = await ensureEnrollmentState();
+    const courseKeys = allExercises
+      .filter((exercise) => isExerciseCompleted(exercise))
+      .map((exercise) => getCompletionKey(exercise))
+      .sort();
+    const snapshot = getCourseProgressSnapshot();
+
     if (!isEnrolled && ensureEnrollment) {
-      const snapshot = getCourseProgressSnapshot();
       await setDoc(doc(db, 'users', currentUser.uid, 'enrollments', courseId), {
         categoryId,
         categoryName: courseDetails.categoryName || '',
@@ -198,24 +291,35 @@ async function syncCourseProgressToFirebase({ ensureEnrollment = false } = {}) {
         courseDescription: courseDetails.courseDescription || '',
         enrolledAt: serverTimestamp(),
         lastAccessedAt: serverTimestamp(),
-        progress: snapshot.progress,
-        completedExercises: snapshot.completedExercises,
+        progress: snapshot.totalExercises > 0 ? Math.min(100, Math.round((courseKeys.length / snapshot.totalExercises) * 100)) : 0,
+        completedExercises: courseKeys.length,
         totalExercises: snapshot.totalExercises,
+        completedKeys: courseKeys,
         status: 'active'
       }, { merge: true });
       enrollmentCheckState = { uid: currentUser.uid, exists: true };
       isEnrolled = true;
+      return;
     }
 
     if (!isEnrolled) return;
 
-    const snapshot = getCourseProgressSnapshot();
-    await updateDoc(doc(db, 'users', currentUser.uid, 'enrollments', courseId), {
-      progress: snapshot.progress,
-      completedExercises: snapshot.completedExercises,
+    if (!isUserToggle && !pendingLegacySeed) {
+      // Only refresh lastAccessedAt on passive navigation; never overwrite cloud completedKeys!
+      await updateDoc(doc(db, 'users', currentUser.uid, 'enrollments', courseId), {
+        lastAccessedAt: serverTimestamp()
+      });
+      return;
+    }
+
+    pendingLegacySeed = false;
+    await setDoc(doc(db, 'users', currentUser.uid, 'enrollments', courseId), {
+      progress: snapshot.totalExercises > 0 ? Math.min(100, Math.round((courseKeys.length / snapshot.totalExercises) * 100)) : 0,
+      completedExercises: courseKeys.length,
       totalExercises: snapshot.totalExercises,
+      completedKeys: courseKeys,
       lastAccessedAt: serverTimestamp()
-    });
+    }, { merge: true });
   } catch (error) {
     console.error('Progress sync failed:', error);
   }
@@ -268,8 +372,8 @@ function updateMarkCompleteButton() {
   const currentExercise = allExercises[currentIndex];
   const completed = isExerciseCompleted(currentExercise);
 
-  button.disabled = completed;
-  button.textContent = completed ? 'Completed' : 'Mark Complete';
+  button.disabled = false;
+  button.textContent = completed ? '✓ Completed (Tap to Undo)' : 'Mark Complete';
 }
 
 function detectCodeLanguage(codeText = '') {
@@ -803,16 +907,22 @@ function setupExerciseNavigation() {
   document.getElementById('markComplete').addEventListener('click', async () => {
     const exercise = allExercises[currentIndex];
     if (!exercise) return;
-    if (isExerciseCompleted(exercise)) return;
+    const canonical = getCompletionKey(exercise);
+    const legacy = getLegacyCompletionKey(exercise);
+    const wasDone = isExerciseCompleted(exercise);
 
-    completedExerciseKeys.add(getCompletionKey(exercise));
+    if (wasDone) {
+      completedExerciseKeys.delete(canonical);
+      if (legacy) completedExerciseKeys.delete(legacy);
+    } else {
+      completedExerciseKeys.add(canonical);
+    }
     persistCompletedExerciseKeys();
     renderExerciseList();
     updateProgressUI();
     updateMarkCompleteButton();
 
-    await syncCourseProgressToFirebase({ ensureEnrollment: true });
-    alert('Exercise marked as complete.');
+    await syncCourseProgressToFirebase({ ensureEnrollment: true, isUserToggle: true });
   });
 }
 
@@ -865,9 +975,7 @@ function initAuthStateSync() {
     }
     currentUser = user;
     enrollmentCheckState = { uid: '', exists: false };
-    syncCourseProgressToFirebase().catch((error) => {
-      console.error('Initial progress sync failed:', error);
-    });
+    subscribeEnrollmentProgressSync();
   });
 }
 
@@ -880,7 +988,7 @@ async function initPage() {
   setupTopDrawer();
   setupSidebarToggles();
   setupExerciseNavigation();
-  await loadBreadcrumb();
+  await Promise.all([loadBreadcrumb(), subscribeEnrollmentProgressSync()]);
   await loadExercises();
 }
 

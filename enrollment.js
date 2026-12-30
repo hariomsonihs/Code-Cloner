@@ -26,28 +26,35 @@ export async function enrollInCourse(userId, categoryId, courseId, courseData) {
   }
 
   try {
-    // Count total exercises in course
+    // Count total exercises in course & preserve any existing cloud progress
     const totalExercises = await countCourseExercises(categoryId, courseId);
+    const enrollmentRef = doc(db, 'users', userId, 'enrollments', courseId);
+    const existingSnap = await getDoc(enrollmentRef);
+    const existing = existingSnap.exists() ? (existingSnap.data() || {}) : {};
+    const existingKeys = Array.isArray(existing.completedKeys)
+      ? existing.completedKeys.filter((k) => typeof k === 'string' && k.trim())
+      : null;
+    const completedCount = existingKeys ? existingKeys.length : Number(existing.completedExercises || 0);
+    const safeTotal = Math.max(totalExercises, completedCount);
+    const progress = safeTotal > 0 ? Math.min(100, Math.round((completedCount / safeTotal) * 100)) : 0;
 
     const enrollmentData = {
       categoryId,
-      categoryName: courseData.categoryName || '',
+      categoryName: courseData.categoryName || existing.categoryName || '',
       courseId,
-      courseName: courseData.courseName || '',
-      courseIcon: courseData.courseIcon || '📘',
-      courseDescription: courseData.courseDescription || '',
-      enrolledAt: serverTimestamp(),
+      courseName: courseData.courseName || existing.courseName || '',
+      courseIcon: courseData.courseIcon || existing.courseIcon || '📘',
+      courseDescription: courseData.courseDescription || existing.courseDescription || '',
+      enrolledAt: existing.enrolledAt || serverTimestamp(),
       lastAccessedAt: serverTimestamp(),
-      progress: 0,
-      completedExercises: 0,
-      totalExercises,
+      progress,
+      completedExercises: completedCount,
+      totalExercises: safeTotal,
+      completedKeys: existingKeys || [],
       status: 'active'
     };
 
-    await setDoc(
-      doc(db, 'users', userId, 'enrollments', courseId),
-      enrollmentData
-    );
+    await setDoc(enrollmentRef, enrollmentData, { merge: true });
 
     return { success: true, message: 'Successfully enrolled in course!' };
   } catch (error) {
@@ -101,9 +108,10 @@ export async function updateCourseProgress(userId, categoryId, courseId) {
     
     // Filter completed exercises for this course
     const coursePrefix = `${categoryId}_${courseId}_`;
-    const completedInCourse = completed.filter(key => 
-      key.startsWith(coursePrefix)
-    ).length;
+    const completedKeys = completed
+      .filter(key => typeof key === 'string' && key.startsWith(coursePrefix))
+      .sort();
+    const completedInCourse = completedKeys.length;
 
     // Get total exercises
     const totalExercises = await countCourseExercises(categoryId, courseId);
@@ -115,14 +123,15 @@ export async function updateCourseProgress(userId, categoryId, courseId) {
 
     // Update enrollment document
     const enrollmentRef = doc(db, 'users', userId, 'enrollments', courseId);
-    await updateDoc(enrollmentRef, {
+    await setDoc(enrollmentRef, {
       progress,
       completedExercises: completedInCourse,
       totalExercises,
+      completedKeys,
       lastAccessedAt: serverTimestamp()
-    });
+    }, { merge: true });
 
-    return { progress, completedInCourse, totalExercises };
+    return { progress, completedInCourse, totalExercises, completedKeys };
   } catch (error) {
     console.error('Update progress error:', error);
     return null;

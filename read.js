@@ -33,11 +33,36 @@ window.addEventListener("scroll", () => {
 });
 backToTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
 
-// ── Bookmarks (LocalStorage) ──
+// ── Bookmarks (LocalStorage + Cloud Sync) ──
 const BKEY = "bs_bookmarks";
+let activeBookmarkUid = null;
+let unsubscribeBookmarks = null;
 function getBookmarks() { try { return JSON.parse(localStorage.getItem(BKEY) || "[]"); } catch { return []; } }
-function saveBookmarks(arr) { localStorage.setItem(BKEY, JSON.stringify(arr)); }
+function saveBookmarks(arr) { localStorage.setItem(BKEY, JSON.stringify(arr.slice(-200))); }
 function isBookmarked() { return getBookmarks().some(b => b.id === id && b.type === type); }
+
+function mergeBookmarkLists(localArr, remoteArr) {
+  const map = new Map();
+  [...(Array.isArray(remoteArr) ? remoteArr : []), ...(Array.isArray(localArr) ? localArr : [])].forEach(b => {
+    if (!b || !b.id || !b.type) return;
+    const key = `${b.type}:${b.id}`;
+    const prev = map.get(key);
+    const ts = Number(b.savedAt || 0);
+    if (!prev || ts >= Number(prev.savedAt || 0)) {
+      map.set(key, { id: b.id, type: b.type, title: b.title || prev?.title || "", savedAt: ts || Date.now() });
+    }
+  });
+  return [...map.values()].sort((a, b) => Number(a.savedAt || 0) - Number(b.savedAt || 0)).slice(-200);
+}
+
+async function pushBookmarksToCloud(arr) {
+  if (!activeBookmarkUid) return;
+  try {
+    await setDoc(doc(db, "users", activeBookmarkUid), { bookmarks: arr.slice(-200) }, { merge: true });
+  } catch (e) {
+    console.warn("Bookmark cloud sync skipped:", e);
+  }
+}
 
 function updateBookmarkBtn() {
   if (isBookmarked()) {
@@ -60,15 +85,51 @@ function updateDrawerBmCount() {
 }
 updateDrawerBmCount();
 
+// Keep bookmarks synced with Firestore when signed in
+try {
+  const bmAuth = getAuth(app);
+  onAuthStateChanged(bmAuth, (user) => {
+    if (unsubscribeBookmarks) { unsubscribeBookmarks(); unsubscribeBookmarks = null; }
+    activeBookmarkUid = user?.uid || null;
+    if (!activeBookmarkUid) return;
+    let seeded = false;
+    unsubscribeBookmarks = onSnapshot(doc(db, "users", activeBookmarkUid), (snap) => {
+      const remoteExists = snap.exists() && Array.isArray(snap.data()?.bookmarks);
+      const remote = remoteExists ? snap.data().bookmarks : null;
+      if (!seeded) {
+        seeded = true;
+        const local = getBookmarks();
+        if (remote === null) {
+          if (local.length) pushBookmarksToCloud(local);
+        } else {
+          const merged = mergeBookmarkLists(local, remote);
+          saveBookmarks(merged);
+          const remoteSet = new Set(remote.map(b => `${b.type}:${b.id}`));
+          const mergedSet = new Set(merged.map(b => `${b.type}:${b.id}`));
+          if (mergedSet.size !== remoteSet.size || [...mergedSet].some(k => !remoteSet.has(k))) {
+            pushBookmarksToCloud(merged);
+          }
+        }
+      } else if (remote !== null) {
+        saveBookmarks(remote);
+      }
+      updateBookmarkBtn();
+      updateDrawerBmCount();
+    }, () => {});
+  });
+} catch {}
+
 bookmarkBtn.addEventListener("click", () => {
   const bms = getBookmarks();
+  let updated;
   if (isBookmarked()) {
-    saveBookmarks(bms.filter(b => !(b.id === id && b.type === type)));
+    updated = bms.filter(b => !(b.id === id && b.type === type));
   } else {
     const title = document.querySelector("#readCard h1")?.textContent || "";
-    bms.push({ id, type, title, savedAt: Date.now() });
-    saveBookmarks(bms);
+    updated = [...bms, { id, type, title, savedAt: Date.now() }];
   }
+  saveBookmarks(updated);
+  pushBookmarksToCloud(updated);
   updateBookmarkBtn();
   updateDrawerBmCount();
 });

@@ -355,7 +355,16 @@ function createCourseCard(item, user, enrolledMap) {
 
         setEnrollButtonState(enrollButton, 'loading');
         try {
-          const progress = exerciseCount > 0 ? Math.min(100, Math.round((completedFromLocal / exerciseCount) * 100)) : 0;
+          const prefix = `${item.categoryId}_${courseDocId}_`;
+          let completedKeys = [];
+          try {
+            const parsed = JSON.parse(localStorage.getItem('completedExercises') || '[]');
+            if (Array.isArray(parsed)) {
+              completedKeys = parsed.filter((k) => typeof k === 'string' && k.startsWith(prefix)).sort();
+            }
+          } catch {}
+          const doneCount = completedKeys.length;
+          const progress = exerciseCount > 0 ? Math.min(100, Math.round((doneCount / exerciseCount) * 100)) : 0;
 
           await setDoc(doc(db, 'users', user.uid, 'enrollments', courseDocId), {
             categoryId: item.categoryId,
@@ -367,8 +376,9 @@ function createCourseCard(item, user, enrolledMap) {
             enrolledAt: serverTimestamp(),
             lastAccessedAt: serverTimestamp(),
             progress,
-            completedExercises: completedFromLocal,
+            completedExercises: doneCount,
             totalExercises: exerciseCount,
+            completedKeys,
             status: 'active'
           }, { merge: true });
 

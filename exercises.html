@@ -757,7 +757,7 @@
 
   <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
-    import { getFirestore, collection, getDocs, doc, getDoc, query, orderBy, setDoc, updateDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
+    import { getFirestore, collection, getDocs, doc, getDoc, query, orderBy, setDoc, updateDoc, serverTimestamp, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
     import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 
     const firebaseConfig = window.__env || {};
@@ -838,6 +838,28 @@
         completedExerciseKeys = new Set();
       }
     }
+
+    function persistCompletedExerciseKeys() {
+      localStorage.setItem(COMPLETION_STORAGE_KEY, JSON.stringify([...completedExerciseKeys]));
+    }
+
+    function getLocalCourseKeys() {
+      const prefix = `${categoryId}_${courseId}_`;
+      return [...completedExerciseKeys].filter((k) => typeof k === 'string' && k.startsWith(prefix)).sort();
+    }
+
+    function replaceCourseKeysInStorage(remoteKeys) {
+      loadCompletedExerciseKeys();
+      const prefix = `${categoryId}_${courseId}_`;
+      const next = new Set([...completedExerciseKeys].filter((k) => !(typeof k === 'string' && k.startsWith(prefix))));
+      (Array.isArray(remoteKeys) ? remoteKeys : []).forEach((k) => {
+        if (typeof k === 'string' && k.trim()) next.add(k.trim());
+      });
+      completedExerciseKeys = next;
+      persistCompletedExerciseKeys();
+    }
+
+    let unsubscribeCourseEnrollSync = null;
 
     function isExerciseCompleted(urlId) {
       const canonical = `${categoryId}_${courseId}_${urlId}`;
@@ -1188,35 +1210,82 @@
       }
 
       try {
-        const enrollDoc = await getDoc(doc(db, 'users', currentUser.uid, 'enrollments', courseId));
-        isEnrolled = enrollDoc.exists();
-
-        if (isEnrolled) {
-          const data = enrollDoc.data();
-          enrollmentStatus.style.display = 'inline-flex';
-          const progress = data.progress || 0;
-          const completed = data.completedExercises || 0;
-          const total = data.totalExercises || 0;
-          enrollmentProgress.textContent = `Enrolled \u2022 ${progress}% (${completed}/${total})`;
-
-          enrollBtn.style.display = 'inline-flex';
-          enrollBtn.className = 'enroll-btn enrolled';
-          enrollBtnText.textContent = 'Continue Learning';
-          enrollBtn.onclick = () => {
-            const continueUrl = getContinueExerciseUrl();
-            if (!continueUrl) return;
-            window.location.href = continueUrl;
-          };
-
-          await updateDoc(doc(db, 'users', currentUser.uid, 'enrollments', courseId), {
-            lastAccessedAt: serverTimestamp()
-          });
-        } else {
-          enrollBtn.style.display = 'inline-flex';
-          enrollBtn.className = 'enroll-btn';
-          enrollBtnText.textContent = 'Enroll Now';
-          enrollBtn.onclick = () => handleEnrollment(cat, course);
+        if (unsubscribeCourseEnrollSync) {
+          unsubscribeCourseEnrollSync();
+          unsubscribeCourseEnrollSync = null;
         }
+        const enrollRef = doc(db, 'users', currentUser.uid, 'enrollments', courseId);
+        let seededLegacy = false;
+        let touchedAccess = false;
+
+        await new Promise((resolve) => {
+          let resolved = false;
+          unsubscribeCourseEnrollSync = onSnapshot(enrollRef, async (enrollDoc) => {
+            isEnrolled = enrollDoc.exists();
+            if (isEnrolled) {
+              const data = enrollDoc.data() || {};
+              if (Array.isArray(data.completedKeys)) {
+                replaceCourseKeysInStorage(data.completedKeys);
+              } else if (!seededLegacy) {
+                seededLegacy = true;
+                loadCompletedExerciseKeys();
+                const localKeys = getLocalCourseKeys();
+                if (localKeys.length > 0) {
+                  const totalCount = Math.max(Number(data.totalExercises || 0), localKeys.length);
+                  const pct = totalCount > 0 ? Math.min(100, Math.round((localKeys.length / totalCount) * 100)) : 0;
+                  setDoc(enrollRef, {
+                    completedKeys: localKeys,
+                    completedExercises: localKeys.length,
+                    totalExercises: totalCount,
+                    progress: pct
+                  }, { merge: true }).catch(() => {});
+                }
+              }
+
+              enrollmentStatus.style.display = 'inline-flex';
+              const total = Number(data.totalExercises || allExercises.length || 0);
+              const completed = Array.isArray(data.completedKeys)
+                ? data.completedKeys.length
+                : Number(data.completedExercises || 0);
+              const progress = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : Number(data.progress || 0);
+              enrollmentProgress.textContent = `Enrolled \u2022 ${progress}% (${completed}/${total})`;
+
+              enrollBtn.style.display = 'inline-flex';
+              enrollBtn.className = 'enroll-btn enrolled';
+              enrollBtnText.textContent = 'Continue Learning';
+              enrollBtn.onclick = () => {
+                const continueUrl = getContinueExerciseUrl();
+                if (!continueUrl) return;
+                window.location.href = continueUrl;
+              };
+
+              if (allExercises.length) {
+                renderExercisesGrid();
+              }
+
+              if (!touchedAccess) {
+                touchedAccess = true;
+                updateDoc(enrollRef, { lastAccessedAt: serverTimestamp() }).catch(() => {});
+              }
+            } else {
+              enrollmentStatus.style.display = 'none';
+              enrollBtn.style.display = 'inline-flex';
+              enrollBtn.className = 'enroll-btn';
+              enrollBtnText.textContent = 'Enroll Now';
+              enrollBtn.onclick = () => handleEnrollment(cat, course);
+            }
+            if (!resolved) {
+              resolved = true;
+              resolve();
+            }
+          }, (err) => {
+            console.error('Enrollment snapshot error:', err);
+            if (!resolved) {
+              resolved = true;
+              resolve();
+            }
+          });
+        });
       } catch (error) {
         console.error('Enrollment check error:', error);
         isEnrolled = false;
@@ -1254,21 +1323,33 @@
           }
         }
 
-        // Enroll user
-        await setDoc(doc(db, 'users', currentUser.uid, 'enrollments', courseId), {
+        // Enroll user while preserving any existing cloud/local completedKeys
+        const enrollRef = doc(db, 'users', currentUser.uid, 'enrollments', courseId);
+        const existingSnap = await getDoc(enrollRef);
+        const existingData = existingSnap.exists() ? (existingSnap.data() || {}) : {};
+        loadCompletedExerciseKeys();
+        const localKeys = getLocalCourseKeys();
+        const existingKeys = Array.isArray(existingData.completedKeys)
+          ? existingData.completedKeys.filter((k) => typeof k === 'string' && k.trim())
+          : localKeys;
+        const safeTotal = Math.max(totalExercises, existingKeys.length);
+        const pct = safeTotal > 0 ? Math.min(100, Math.round((existingKeys.length / safeTotal) * 100)) : 0;
+
+        await setDoc(enrollRef, {
           categoryId,
           categoryName: cat.name,
           courseId,
           courseName: course.name,
           courseIcon: course.icon || '\u{1F4D6}',
           courseDescription: course.description || '',
-          enrolledAt: serverTimestamp(),
+          enrolledAt: existingData.enrolledAt || serverTimestamp(),
           lastAccessedAt: serverTimestamp(),
-          progress: 0,
-          completedExercises: 0,
-          totalExercises,
+          progress: pct,
+          completedExercises: existingKeys.length,
+          totalExercises: safeTotal,
+          completedKeys: existingKeys,
           status: 'active'
-        });
+        }, { merge: true });
 
         await initEnrollmentUI(cat, course);
         await loadExercises();
@@ -1349,47 +1430,7 @@
           return;
         }
 
-        grid.innerHTML = '';
-        let completedCount = 0;
-
-        allExercises.forEach((exercise, index) => {
-          const completed = isExerciseCompleted(exercise.urlId);
-          if (completed) completedCount += 1;
-
-          const card = document.createElement(isEnrolled ? 'a' : 'article');
-          if (isEnrolled) {
-            card.href = `exercise.html?category=${categoryId}&course=${courseId}&exercise=${encodeURIComponent(exercise.urlId)}`;
-          }
-          card.className = `exercise-card ${completed ? 'completed' : ''} ${!isEnrolled ? 'locked' : ''}`.trim();
-          card.innerHTML = `
-            <div class="exercise-number">${index + 1}</div>
-            <div class="exercise-main">
-              ${exercise.topicName ? `<span class="exercise-topic">${exercise.topicName}</span>` : ''}
-              <h3 class="exercise-title">${exercise.title}</h3>
-              <div class="exercise-meta">
-                <span>\u{1F441} ${exercise.views} views</span>
-              </div>
-              ${!isEnrolled ? '<div class="exercise-lock-note">Enroll to unlock this exercise</div>' : ''}
-            </div>
-            <span class="exercise-arrow ${completed ? 'completed' : ''} ${!isEnrolled ? 'locked' : ''}" aria-hidden="true">${!isEnrolled ? '\u{1F512}' : (completed ? '\u{2713}' : '\u{2192}')}</span>
-          `;
-          if (!isEnrolled) {
-            card.addEventListener('click', handleLockedExerciseClick);
-          }
-          grid.appendChild(card);
-        });
-
-        if (courseProgress) {
-          const total = allExercises.length;
-          const percent = total ? Math.round((completedCount / total) * 100) : 0;
-          if (isEnrolled) {
-            courseProgress.textContent = `${completedCount}/${total} completed (${percent}%)`;
-          } else if (!currentUser) {
-            courseProgress.textContent = `Preview mode: ${total} exercises available (login + enroll to unlock)`;
-          } else {
-            courseProgress.textContent = `Preview mode: ${total} exercises available (enroll to unlock)`;
-          }
-        }
+        renderExercisesGrid();
       } catch (error) {
         console.error('Error loading exercises:', error);
         if (courseProgress) courseProgress.textContent = 'Progress unavailable';
@@ -1400,6 +1441,59 @@
             <p>${error.message}</p>
           </div>
         `;
+      }
+    }
+
+    function renderExercisesGrid() {
+      const grid = document.getElementById('exercisesGrid');
+      const courseProgress = document.getElementById('courseProgress');
+      if (!grid || !allExercises.length) return;
+
+      loadCompletedExerciseKeys();
+      grid.innerHTML = '';
+      let completedCount = 0;
+
+      allExercises.forEach((exercise, index) => {
+        const completed = isExerciseCompleted(exercise.urlId);
+        if (completed) completedCount += 1;
+
+        const card = document.createElement(isEnrolled ? 'a' : 'article');
+        if (isEnrolled) {
+          card.href = `exercise.html?category=${categoryId}&course=${courseId}&exercise=${encodeURIComponent(exercise.urlId)}`;
+        }
+        card.className = `exercise-card ${completed ? 'completed' : ''} ${!isEnrolled ? 'locked' : ''}`.trim();
+        card.innerHTML = `
+          <div class="exercise-number">${index + 1}</div>
+          <div class="exercise-main">
+            ${exercise.topicName ? `<span class="exercise-topic">${exercise.topicName}</span>` : ''}
+            <h3 class="exercise-title">${exercise.title}</h3>
+            <div class="exercise-meta">
+              <span>\u{1F441} ${exercise.views} views</span>
+            </div>
+            ${!isEnrolled ? '<div class="exercise-lock-note">Enroll to unlock this exercise</div>' : ''}
+          </div>
+          <span class="exercise-arrow ${completed ? 'completed' : ''} ${!isEnrolled ? 'locked' : ''}" aria-hidden="true">${!isEnrolled ? '\u{1F512}' : (completed ? '\u{2713}' : '\u{2192}')}</span>
+        `;
+        if (!isEnrolled) {
+          card.addEventListener('click', handleLockedExerciseClick);
+        }
+        grid.appendChild(card);
+      });
+
+      if (courseProgress) {
+        const total = allExercises.length;
+        const percent = total ? Math.round((completedCount / total) * 100) : 0;
+        if (isEnrolled) {
+          courseProgress.textContent = `${completedCount}/${total} completed (${percent}%)`;
+          const enrollmentProgress = document.getElementById('enrollmentProgress');
+          if (enrollmentProgress) {
+            enrollmentProgress.textContent = `Enrolled \u2022 ${percent}% (${completedCount}/${total})`;
+          }
+        } else if (!currentUser) {
+          courseProgress.textContent = `Preview mode: ${total} exercises available (login + enroll to unlock)`;
+        } else {
+          courseProgress.textContent = `Preview mode: ${total} exercises available (enroll to unlock)`;
+        }
       }
     }
 

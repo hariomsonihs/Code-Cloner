@@ -599,12 +599,18 @@ function renderEnrollments(items) {
   }
 
   list.innerHTML = items.map((course) => {
-    const progress = Number(course.progress || 0);
-    const completed = Number(course.completedExercises || 0);
-    const total = Number(course.totalExercises || 0);
+    const hasKeys = Array.isArray(course.completedKeys);
+    const completed = hasKeys ? course.completedKeys.length : Number(course.completedExercises || 0);
+    const total = Math.max(Number(course.totalExercises || 0), completed);
+    const progress = total > 0
+      ? Math.min(100, Math.round((completed / total) * 100))
+      : Math.min(100, Math.round(Number(course.progress || 0)));
     const courseId = String(course.courseId || course.id || "");
     const courseIdToken = encodeURIComponent(courseId);
     const openUrl = `../exercises.html?category=${encodeURIComponent(course.categoryId || "")}&course=${encodeURIComponent(course.courseId || "")}`;
+    const syncLabel = hasKeys
+      ? `<span class="badge badge-green" style="font-size:.66rem;padding:.14rem .45rem">Synced (${course.completedKeys.length})</span>`
+      : `<span class="badge badge-amber" style="font-size:.66rem;padding:.14rem .45rem">Legacy</span>`;
 
     return `
       <article class="enroll-card">
@@ -612,7 +618,10 @@ function renderEnrollments(items) {
           <p class="enroll-title">${esc(course.courseIcon || "C")} ${esc(course.courseName || "Untitled Course")}</p>
           <button class="btn btn-danger btn-sm" onclick="removeEnrollment('${courseIdToken}')">Remove</button>
         </div>
-        <p class="enroll-meta">${esc(course.categoryName || "Category")}</p>
+        <p class="enroll-meta" style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap">${esc(course.categoryName || "Category")} ${syncLabel}</p>
+        <div style="height:6px;background:var(--border);border-radius:999px;overflow:hidden;margin:.35rem 0">
+          <div style="width:${progress}%;height:100%;background:linear-gradient(90deg,#3cc8a7,#5f8eff);border-radius:999px"></div>
+        </div>
         <p class="enroll-progress">${completed}/${total} exercises | ${progress}% progress</p>
         <div class="enroll-actions">
           <a class="btn btn-soft btn-sm" href="${openUrl}" target="_blank" rel="noopener">Open Course</a>
@@ -625,9 +634,15 @@ function renderEnrollments(items) {
 function subscribeUserEnrollments(uid) {
   clearEnrollmentSubscription();
 
-  const enrollmentQuery = query(collection(db, "users", uid, "enrollments"), orderBy("lastAccessedAt", "desc"));
-  enrollmentUnsub = onSnapshot(enrollmentQuery, (snapshot) => {
-    const items = snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
+  const enrollmentRef = collection(db, "users", uid, "enrollments");
+  enrollmentUnsub = onSnapshot(enrollmentRef, (snapshot) => {
+    const items = snapshot.docs
+      .map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }))
+      .sort((a, b) => {
+        const ta = a.lastAccessedAt?.toMillis ? a.lastAccessedAt.toMillis() : (a.enrolledAt?.toMillis ? a.enrolledAt.toMillis() : 0);
+        const tb = b.lastAccessedAt?.toMillis ? b.lastAccessedAt.toMillis() : (b.enrolledAt?.toMillis ? b.enrolledAt.toMillis() : 0);
+        return tb - ta;
+      });
     renderEnrollments(items);
   }, (error) => {
     console.error("Enrollments listener error:", error);
@@ -660,9 +675,13 @@ document.getElementById("addEnrollBtn").addEventListener("click", async () => {
     const existingData = existingSnap.exists() ? existingSnap.data() : {};
     const totalExercises = await countCourseExercises(selectedCourse.categoryId, selectedCourse.courseId);
 
-    const completedExercises = Number(existingData.completedExercises || 0);
-    const progress = totalExercises > 0
-      ? Math.min(100, Math.round((completedExercises / totalExercises) * 100))
+    const existingKeys = Array.isArray(existingData.completedKeys)
+      ? existingData.completedKeys.filter((k) => typeof k === "string" && k.trim())
+      : null;
+    const completedExercises = existingKeys ? existingKeys.length : Number(existingData.completedExercises || 0);
+    const safeTotal = Math.max(totalExercises, completedExercises);
+    const progress = safeTotal > 0
+      ? Math.min(100, Math.round((completedExercises / safeTotal) * 100))
       : 0;
 
     await setDoc(enrollmentRef, {
@@ -676,7 +695,8 @@ document.getElementById("addEnrollBtn").addEventListener("click", async () => {
       lastAccessedAt: serverTimestamp(),
       progress,
       completedExercises,
-      totalExercises,
+      totalExercises: safeTotal,
+      completedKeys: existingKeys || [],
       status: "active"
     }, { merge: true });
 

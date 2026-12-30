@@ -223,9 +223,12 @@ function renderEnrolledCourses(courses) {
   countBadge.textContent = `${courses.length} course${courses.length > 1 ? "s" : ""}`;
   grid.className = "enrolled-courses-grid";
   grid.innerHTML = courses.map((course) => {
-    const progress = Math.max(0, Math.min(100, Math.round(Number(course.progress || 0))));
-    const completed = Number(course.completedExercises || 0);
-    const total = Number(course.totalExercises || 0);
+    const hasKeys = Array.isArray(course.completedKeys);
+    const completed = hasKeys ? course.completedKeys.length : Number(course.completedExercises || 0);
+    const total = Math.max(Number(course.totalExercises || 0), completed);
+    const progress = total > 0
+      ? Math.max(0, Math.min(100, Math.round((completed / total) * 100)))
+      : Math.max(0, Math.min(100, Math.round(Number(course.progress || 0))));
     const lastAccessed = timeAgo(course.lastAccessedAt);
     return `
       <article class="enrolled-course-card">
@@ -270,9 +273,14 @@ function subscribeEnrolledCourses(uid) {
   clearEnrollmentSubscription();
 
   const enrollmentsRef = collection(db, "users", uid, "enrollments");
-  const enrollmentsQuery = query(enrollmentsRef, orderBy("lastAccessedAt", "desc"));
-  enrolledCoursesUnsubscribe = onSnapshot(enrollmentsQuery, (snapshot) => {
-    const courses = snapshot.docs.map((snapshotDoc) => ({ id: snapshotDoc.id, ...snapshotDoc.data() }));
+  enrolledCoursesUnsubscribe = onSnapshot(enrollmentsRef, (snapshot) => {
+    const courses = snapshot.docs
+      .map((snapshotDoc) => ({ id: snapshotDoc.id, ...snapshotDoc.data() }))
+      .sort((a, b) => {
+        const ta = a.lastAccessedAt?.toMillis ? a.lastAccessedAt.toMillis() : (a.enrolledAt?.toMillis ? a.enrolledAt.toMillis() : 0);
+        const tb = b.lastAccessedAt?.toMillis ? b.lastAccessedAt.toMillis() : (b.enrolledAt?.toMillis ? b.enrolledAt.toMillis() : 0);
+        return tb - ta;
+      });
     renderEnrolledCourses(courses);
   }, (error) => {
     console.error("Error loading enrolled courses:", error);
