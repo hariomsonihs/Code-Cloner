@@ -29,6 +29,65 @@ function getExerciseCollectionPath() {
   return `learning_categories/${selectedCategory}/courses/${selectedCourse}/exercises`;
 }
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function extractDriveFileId(url) {
+  const value = String(url || '').trim();
+  if (!value) return '';
+  const patterns = [
+    /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i,
+    /docs\.google\.com\/(?:file|document|presentation)\/d\/([a-zA-Z0-9_-]+)/i,
+    /drive\.google\.com\/open\?.*?[?&]id=([a-zA-Z0-9_-]+)/i,
+    /drive\.google\.com\/uc\?.*?[?&]id=([a-zA-Z0-9_-]+)/i,
+    /drive\.usercontent\.google\.com\/download\?.*?[?&]id=([a-zA-Z0-9_-]+)/i,
+    /[?&]id=([a-zA-Z0-9_-]{20,})/i
+  ];
+  for (const pattern of patterns) {
+    const match = value.match(pattern);
+    if (match && match[1]) return match[1];
+  }
+  return '';
+}
+
+function updatePdfStatusUI() {
+  const input = document.getElementById('pdfUrl');
+  const statusEl = document.getElementById('pdfStatus');
+  const testBtn = document.getElementById('testPdfBtn');
+  const clearBtn = document.getElementById('clearPdfBtn');
+  if (!input || !statusEl) return;
+
+  const raw = input.value.trim();
+  if (!raw) {
+    statusEl.className = 'pdf-status';
+    statusEl.textContent = '';
+    if (testBtn) testBtn.style.display = 'none';
+    if (clearBtn) clearBtn.style.display = 'none';
+    return;
+  }
+
+  if (testBtn) testBtn.style.display = '';
+  if (clearBtn) clearBtn.style.display = '';
+
+  const driveId = extractDriveFileId(raw);
+  if (driveId) {
+    statusEl.className = 'pdf-status ok';
+    statusEl.textContent = `✓ Google Drive PDF detected (ID: ${driveId.slice(0, 12)}…) — opens natively on Android, and on Web when written content is empty.`;
+  } else if (/^https?:\/\//i.test(raw)) {
+    statusEl.className = 'pdf-status ok';
+    statusEl.textContent = '✓ Direct URL saved — opens natively on Android, and on Web when written content is empty.';
+  } else {
+    statusEl.className = 'pdf-status warn';
+    statusEl.textContent = '⚠ Please enter a full https:// Google Drive or direct PDF link.';
+  }
+}
+
 function setTableMessage(message, color = 'var(--muted)') {
   document.getElementById('tableBody').innerHTML = `
     <tr>
@@ -189,8 +248,9 @@ async function loadExercises() {
       const createdDate = createdAt ? createdAt.toLocaleDateString() : '-';
 
       const row = document.createElement('tr');
+      const hasPdf = Boolean((exercise.pdfUrl || '').trim());
       row.innerHTML = `
-        <td><strong>${exercise.title || 'Untitled Exercise'}</strong></td>
+        <td><strong>${escapeHtml(exercise.title || 'Untitled Exercise')}</strong>${hasPdf ? '<span class="pdf-table-badge" title="Opens natively as PDF in Android app">PDF</span>' : ''}</td>
         <td>${parseOrder(exercise.order)}</td>
         <td>${exercise.views || 0}</td>
         <td>${createdDate}</td>
@@ -247,8 +307,10 @@ async function editExercise(id) {
     const exercise = exerciseDoc.data();
     document.getElementById('modalTitle').textContent = 'Edit Exercise';
     document.getElementById('title').value = exercise.title || '';
+    document.getElementById('pdfUrl').value = exercise.pdfUrl || '';
     document.getElementById('order').value = parseOrder(exercise.order);
     quill.root.innerHTML = exercise.content || '';
+    updatePdfStatusUI();
     document.getElementById('modal').style.display = 'flex';
   } catch (error) {
     console.error('Error loading exercise:', error);
@@ -278,7 +340,9 @@ function openAddModal() {
   editingId = null;
   document.getElementById('modalTitle').textContent = 'Add Exercise';
   document.getElementById('exerciseForm').reset();
+  document.getElementById('pdfUrl').value = '';
   quill.root.innerHTML = '';
+  updatePdfStatusUI();
   document.getElementById('modal').style.display = 'flex';
 }
 
@@ -289,9 +353,17 @@ function closeModal() {
 async function saveExercise(event) {
   event.preventDefault();
 
+  const pdfUrl = (document.getElementById('pdfUrl')?.value || '').trim();
+  if (pdfUrl && !/^https?:\/\//i.test(pdfUrl)) {
+    alert('Please enter a valid https:// Google Drive or PDF link (or leave it empty).');
+    document.getElementById('pdfUrl')?.focus();
+    return;
+  }
+
   const payload = {
     title: document.getElementById('title').value.trim(),
     content: quill.root.innerHTML,
+    pdfUrl,
     order: parseOrder(document.getElementById('order').value),
     updatedAt: serverTimestamp()
   };
@@ -337,6 +409,22 @@ function bindEvents() {
   document.getElementById('closeModal').addEventListener('click', closeModal);
   document.getElementById('cancelBtn').addEventListener('click', closeModal);
   document.getElementById('exerciseForm').addEventListener('submit', saveExercise);
+
+  document.getElementById('pdfUrl')?.addEventListener('input', updatePdfStatusUI);
+  document.getElementById('clearPdfBtn')?.addEventListener('click', () => {
+    const input = document.getElementById('pdfUrl');
+    if (input) {
+      input.value = '';
+      updatePdfStatusUI();
+      input.focus();
+    }
+  });
+  document.getElementById('testPdfBtn')?.addEventListener('click', () => {
+    const raw = (document.getElementById('pdfUrl')?.value || '').trim();
+    if (/^https?:\/\//i.test(raw)) {
+      window.open(raw, '_blank', 'noopener,noreferrer');
+    }
+  });
 }
 
 function initAuth() {

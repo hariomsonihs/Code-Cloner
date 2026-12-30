@@ -350,6 +350,7 @@
   <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
     import { getFirestore, collection, getDocs, doc, getDoc, updateDoc, increment, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
+    import { hasMeaningfulHtmlContent, renderNativePdfInto, clearNativePdfFrom } from './native-pdf-web.js';
 
     const firebaseConfig = window.__env || {};
     const app = initializeApp(firebaseConfig);
@@ -421,9 +422,20 @@
         }
 
         const exercise = exerciseDoc.data();
+        const pdfUrl = String(exercise.pdfUrl || exercise.pdfLink || exercise.pdf_url || '').trim();
         document.getElementById('exerciseTitle').textContent = exercise.title;
         document.getElementById('viewCount').textContent = exercise.views || 0;
-        document.getElementById('exerciseContent').innerHTML = exercise.content || '<p>No content available</p>';
+        const container = document.getElementById('exerciseContent');
+        if (!hasMeaningfulHtmlContent(exercise.content) && pdfUrl) {
+          renderNativePdfInto(container, {
+            pdfUrl,
+            title: exercise.title,
+            showTitleHeader: false
+          });
+        } else {
+          clearNativePdfFrom(container);
+          container.innerHTML = exercise.content || '<p>No content available</p>';
+        }
         setPageSeo({
           title: `${exercise.title} Notes | Code Cloner Learning Hub`,
           description: `Read notes and theory for "${exercise.title}" on Code Cloner. Learn coding concepts in a clean, focused reading format.`,

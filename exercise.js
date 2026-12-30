@@ -1,6 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 import { getFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, increment, serverTimestamp, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
+import { hasMeaningfulHtmlContent, renderNativePdfInto, clearNativePdfFrom } from './native-pdf-web.js';
 
 const firebaseConfig = window.__env || {};
 const app = initializeApp(firebaseConfig);
@@ -720,6 +721,7 @@ async function loadDirectExercises() {
       urlId: docSnap.id,
       title: exercise.title || 'Untitled Exercise',
       content: exercise.content || '',
+      pdfUrl: String(exercise.pdfUrl || exercise.pdfLink || exercise.pdf_url || '').trim(),
       views: exercise.views || 0,
       order: parseOrder(exercise.order),
       path: `learning_categories/${categoryId}/courses/${courseId}/exercises/${docSnap.id}`
@@ -749,6 +751,7 @@ async function loadLegacyExercises() {
         urlId: `${topicDoc.id}__${exerciseDoc.id}`,
         title: exercise.title || 'Untitled Exercise',
         content: exercise.content || '',
+        pdfUrl: String(exercise.pdfUrl || exercise.pdfLink || exercise.pdf_url || '').trim(),
         views: exercise.views || 0,
         order: parseOrder(exercise.order),
         topicOrder: parseOrder(topicData.order),
@@ -802,15 +805,25 @@ async function renderCurrentExercise() {
     keywords: `${exercise.title.toLowerCase()}, ${courseName.toLowerCase()} exercise, coding practice, ${categoryName.toLowerCase()} tutorial, code cloner`
   });
 
-  content.innerHTML = `
-    <h1>${escapeHtml(exercise.title)}</h1>
-    <div class="exercise-body ql-editor">
-      ${exercise.content || '<p>No content available.</p>'}
-    </div>
-  `;
-  const exerciseBody = content.querySelector('.exercise-body');
-  enhanceExerciseCodeBlocks(exerciseBody);
-  enableExerciseImageZoom(exerciseBody);
+  const hasWritten = hasMeaningfulHtmlContent(exercise.content);
+  if (!hasWritten && exercise.pdfUrl) {
+    renderNativePdfInto(content, {
+      pdfUrl: exercise.pdfUrl,
+      title: exercise.title,
+      showTitleHeader: true
+    });
+  } else {
+    clearNativePdfFrom(content);
+    content.innerHTML = `
+      <h1>${escapeHtml(exercise.title)}</h1>
+      <div class="exercise-body ql-editor">
+        ${exercise.content || '<p>No content available.</p>'}
+      </div>
+    `;
+    const exerciseBody = content.querySelector('.exercise-body');
+    enhanceExerciseCodeBlocks(exerciseBody);
+    enableExerciseImageZoom(exerciseBody);
+  }
 
   document.getElementById('prevExercise').disabled = currentIndex === 0;
   document.getElementById('nextExercise').disabled = currentIndex === allExercises.length - 1;

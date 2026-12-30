@@ -23,7 +23,17 @@
     #editor .ql-editor { min-height: 260px; }
     .editor-head { display:flex; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:.5rem; }
     .editor-head label { margin-bottom: 0; }
-    @media (max-width: 980px){ .selector-grid { grid-template-columns:1fr; } }
+    .pdf-field-box { padding:.85rem 1rem; border:1px dashed var(--border, rgba(102,126,234,0.35)); border-radius:12px; background:rgba(102,126,234,0.05); }
+    .pdf-field-head { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.45rem; flex-wrap:wrap; }
+    .pdf-field-head label { margin:0; display:flex; align-items:center; gap:.4rem; font-weight:600; }
+    .pdf-input-row { display:flex; gap:.5rem; align-items:center; }
+    .pdf-input-row .input { flex:1; }
+    .pdf-hint { margin:.45rem 0 0; font-size:.78rem; color:var(--muted); line-height:1.4; }
+    .pdf-status { margin:.35rem 0 0; font-size:.78rem; font-weight:600; display:none; }
+    .pdf-status.ok { display:block; color:#0d9488; }
+    .pdf-status.warn { display:block; color:#b45309; }
+    .pdf-table-badge { display:inline-flex; align-items:center; gap:.25rem; margin-left:.45rem; padding:.14rem .45rem; border-radius:999px; font-size:.68rem; font-weight:700; letter-spacing:.02em; background:rgba(239,68,68,0.12); color:#dc2626; vertical-align:middle; }
+    @media (max-width: 980px){ .selector-grid { grid-template-columns:1fr; } .pdf-input-row { flex-direction:column; align-items:stretch; } }
   </style>
 </head>
 <body class="admin-root">
@@ -134,6 +144,22 @@
           <div class="field full">
             <label for="title">Title</label>
             <input type="text" id="title" class="input" placeholder="HTML Tags Basics" required>
+          </div>
+          <div class="field full">
+            <div class="pdf-field-box">
+              <div class="pdf-field-head">
+                <label for="pdfUrl">PDF Link <span class="badge badge-blue">App &amp; PDF-Only Web • Optional</span></label>
+                <div style="display:flex;gap:.4rem">
+                  <button type="button" class="btn btn-soft btn-sm" id="testPdfBtn" style="display:none">Test Link</button>
+                  <button type="button" class="btn btn-soft btn-sm" id="clearPdfBtn" style="display:none">Clear</button>
+                </div>
+              </div>
+              <div class="pdf-input-row">
+                <input type="url" id="pdfUrl" class="input" placeholder="https://drive.google.com/file/d/.../view?usp=sharing">
+              </div>
+              <p class="pdf-hint">Upload the PDF to Google Drive (<strong>Anyone with the link → Viewer</strong>) and paste the link here. In the <strong>Android app</strong>, the PDF always opens natively full-screen. On the <strong>website</strong> (laptop &amp; mobile), written content is shown if provided — if you add <strong>only the PDF link</strong> (leave editor blank), the PDF opens seamlessly like native content.</p>
+              <p class="pdf-status" id="pdfStatus"></p>
+            </div>
           </div>
           <div class="field full">
             <div class="editor-head">
