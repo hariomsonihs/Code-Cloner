@@ -425,82 +425,11 @@ function ensureHostedEmbedStyles() {
   style.textContent = `
     .cc-hosted-wrap {
       width: 100%;
-      border-radius: 16px;
+      border-radius: 12px;
       overflow: hidden;
-      border: 1px solid rgba(100, 116, 139, 0.22);
-      background: rgba(248, 250, 252, 0.6);
+      background: transparent;
       display: flex;
       flex-direction: column;
-    }
-    html.dark .cc-hosted-wrap,
-    [data-theme="dark"] .cc-hosted-wrap,
-    body.dark .cc-hosted-wrap {
-      background: rgba(15, 23, 42, 0.55);
-      border-color: rgba(148, 163, 184, 0.22);
-    }
-    .cc-hosted-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      padding: 0.45rem 0.75rem;
-      font-size: 0.76rem;
-      color: #64748b;
-      border-bottom: 1px solid rgba(100, 116, 139, 0.16);
-      flex-wrap: wrap;
-    }
-    html.dark .cc-hosted-bar,
-    [data-theme="dark"] .cc-hosted-bar,
-    body.dark .cc-hosted-bar {
-      color: #cbd5e1;
-      border-bottom-color: rgba(148, 163, 184, 0.18);
-    }
-    .cc-hosted-host {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      min-width: 0;
-      font-weight: 600;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .cc-hosted-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 999px;
-      background: #10b981;
-      flex-shrink: 0;
-    }
-    .cc-hosted-actions {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      flex-shrink: 0;
-    }
-    .cc-hosted-btn {
-      appearance: none;
-      border: 1px solid rgba(100, 116, 139, 0.28);
-      background: rgba(255, 255, 255, 0.85);
-      color: #1e293b;
-      border-radius: 999px;
-      padding: 0.22rem 0.65rem;
-      font-size: 0.73rem;
-      font-weight: 600;
-      text-decoration: none;
-      cursor: pointer;
-      line-height: 1.3;
-    }
-    html.dark .cc-hosted-btn,
-    [data-theme="dark"] .cc-hosted-btn,
-    body.dark .cc-hosted-btn {
-      background: rgba(30, 41, 59, 0.9);
-      color: #e2e8f0;
-      border-color: rgba(148, 163, 184, 0.28);
-    }
-    .cc-hosted-btn:hover {
-      border-color: #4f46e5;
-      color: #4f46e5;
     }
     .cc-hosted-stage {
       position: relative;
@@ -508,48 +437,36 @@ function ensureHostedEmbedStyles() {
     }
     .cc-hosted-loader {
       position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.85rem;
-      color: #64748b;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #4f46e5, #06b6d4, #4f46e5);
+      background-size: 200% 100%;
+      animation: ccHostedBar 1.2s linear infinite;
       pointer-events: none;
-      background: transparent;
-      z-index: 1;
+      z-index: 2;
+    }
+    @keyframes ccHostedBar {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
     }
     .cc-hosted-frame {
       width: 100%;
-      min-height: 74vh;
-      height: 74vh;
+      height: calc(100dvh - 80px);
+      min-height: 75dvh;
       border: 0;
       display: block;
       background: #ffffff;
+      -webkit-overflow-scrolling: touch;
     }
-    .cc-hosted-wrap.is-fullscreen {
-      position: fixed;
-      inset: 0;
-      z-index: 99990;
-      border-radius: 0;
-      border: 0;
-      height: 100vh;
-      width: 100vw;
-      background: #0f172a;
-    }
-    .cc-hosted-wrap.is-fullscreen .cc-hosted-bar {
-      background: #0f172a;
-      color: #f8fafc;
-      border-bottom-color: rgba(255, 255, 255, 0.14);
-    }
-    .cc-hosted-wrap.is-fullscreen .cc-hosted-frame {
-      flex: 1;
-      height: calc(100vh - 42px) !important;
-      min-height: calc(100vh - 42px) !important;
-    }
-    @media (max-width: 640px) {
+    @media (max-width: 768px) {
+      .cc-hosted-wrap {
+        border-radius: 0;
+      }
       .cc-hosted-frame {
-        min-height: 70vh;
-        height: 70vh;
+        height: calc(100dvh - 64px);
+        min-height: calc(100dvh - 64px);
       }
     }
   `;
@@ -576,9 +493,6 @@ export function renderHostedUrlInto(container, { customUrl = '', title = 'Hosted
   ensureEmbedHeightListener();
   clearCustomHtmlFrom(container);
 
-  let hostLabel = trimmedUrl;
-  try { hostLabel = new URL(trimmedUrl).host; } catch { /* ignore */ }
-
   container.innerHTML = '';
   container.setAttribute('data-cc-custom-rendered', 'true');
   container.setAttribute('data-cc-hosted-rendered', 'true');
@@ -586,49 +500,16 @@ export function renderHostedUrlInto(container, { customUrl = '', title = 'Hosted
   const wrap = document.createElement('div');
   wrap.className = 'cc-hosted-wrap';
 
-  const bar = document.createElement('div');
-  bar.className = 'cc-hosted-bar';
-
-  const hostEl = document.createElement('span');
-  hostEl.className = 'cc-hosted-host';
-  const dot = document.createElement('span');
-  dot.className = 'cc-hosted-dot';
-  const hostText = document.createElement('span');
-  hostText.textContent = hostLabel;
-  hostEl.appendChild(dot);
-  hostEl.appendChild(hostText);
-
-  const actions = document.createElement('div');
-  actions.className = 'cc-hosted-actions';
-
-  const fsBtn = document.createElement('button');
-  fsBtn.type = 'button';
-  fsBtn.className = 'cc-hosted-btn';
-  fsBtn.textContent = 'Fullscreen';
-
-  const openLink = document.createElement('a');
-  openLink.className = 'cc-hosted-btn';
-  openLink.href = trimmedUrl;
-  openLink.target = '_blank';
-  openLink.rel = 'noopener noreferrer';
-  openLink.textContent = 'Open ↗';
-
-  actions.appendChild(fsBtn);
-  actions.appendChild(openLink);
-  bar.appendChild(hostEl);
-  bar.appendChild(actions);
-
   const stage = document.createElement('div');
   stage.className = 'cc-hosted-stage';
   const loader = document.createElement('div');
   loader.className = 'cc-hosted-loader';
-  loader.textContent = 'Loading interactive page…';
 
   const frame = document.createElement('iframe');
   frame.className = 'cc-hosted-frame';
   frame.setAttribute('data-cc-hosted-frame', 'true');
   frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads');
-  frame.setAttribute('loading', 'lazy');
+  frame.setAttribute('loading', 'eager');
   frame.setAttribute('allowfullscreen', 'true');
   frame.title = String(title || 'Hosted Page');
   frame.src = trimmedUrl;
@@ -638,25 +519,8 @@ export function renderHostedUrlInto(container, { customUrl = '', title = 'Hosted
 
   stage.appendChild(loader);
   stage.appendChild(frame);
-  wrap.appendChild(bar);
   wrap.appendChild(stage);
   container.appendChild(wrap);
-
-  const toggleFs = () => {
-    const active = wrap.classList.toggle('is-fullscreen');
-    fsBtn.textContent = active ? 'Exit Fullscreen' : 'Fullscreen';
-    document.body.style.overflow = active ? 'hidden' : '';
-  };
-  fsBtn.addEventListener('click', toggleFs);
-  document.addEventListener('keydown', function onEsc(e) {
-    if (!wrap.isConnected) {
-      document.removeEventListener('keydown', onEsc);
-      return;
-    }
-    if (e.key === 'Escape' && wrap.classList.contains('is-fullscreen')) {
-      toggleFs();
-    }
-  });
 
   return true;
 }

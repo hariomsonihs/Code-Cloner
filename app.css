@@ -1884,6 +1884,22 @@ a {
     padding: 0.66rem 0.52rem 6.35rem;
   }
 
+  /* Near full-width reading mode on mobile with minimal, clean side breathing margin */
+  body[data-page="read"],
+  body[data-page="exercise"] {
+    padding-left: 0.35rem;
+    padding-right: 0.35rem;
+  }
+
+  body[data-page="read"] .app-shell,
+  body[data-page="exercise"] .app-shell {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
   .topbar {
     top: 0.42rem;
     border-radius: 20px;

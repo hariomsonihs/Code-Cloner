@@ -1404,6 +1404,31 @@
     padding: 0.82rem;
   }
 
+  [data-page="exercise"] .lrn-section {
+    border-radius: 14px;
+    border: 1px solid rgba(76, 111, 166, 0.24);
+    padding: 0.75rem 0.65rem;
+  }
+
+  [data-page="exercise"] .exercise-content {
+    border-radius: 14px;
+    border: 1px solid rgba(76, 111, 166, 0.24);
+    padding: 0.85rem 0.65rem;
+  }
+
+  [data-page="exercise"] .exercise-content #exerciseCustomBody,
+  [data-page="exercise"] .exercise-content .native-pdf-wrap,
+  [data-page="exercise"] .exercise-content [data-cc-custom-rendered="true"] {
+    margin-left: -0.35rem;
+    margin-right: -0.35rem;
+    width: calc(100% + 0.7rem);
+  }
+
+  [data-page="exercise"] .exercise-actions {
+    padding-left: 0.1rem;
+    padding-right: 0.1rem;
+  }
+
   .learning-stats {
     gap: 0.42rem;
   }

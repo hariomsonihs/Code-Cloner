@@ -85,12 +85,42 @@
       }
 
       @media (max-width: 760px) {
-        .read-card {
-          padding: 0.85rem;
-          border-radius: 18px;
-        }
         .read-page {
+          width: 100%;
+          max-width: 100%;
           padding: 0;
+          margin: 0;
+        }
+        .read-page-actions {
+          padding: 0 0.15rem;
+        }
+        .read-card {
+          padding: 0.85rem 0.65rem;
+          border-radius: 14px;
+          border: 1px solid var(--line);
+          margin-top: 0.6rem;
+        }
+        .read-card #articleBodyHtml[data-cc-custom-rendered="true"],
+        .read-card #tipBodyHtml[data-cc-custom-rendered="true"],
+        .read-card #factBodyHtml[data-cc-custom-rendered="true"],
+        .read-card #projectDescHtml[data-cc-custom-rendered="true"],
+        .read-card #resourceBodyHtml[data-cc-custom-rendered="true"] {
+          margin-left: -0.35rem;
+          margin-right: -0.35rem;
+          width: calc(100% + 0.7rem);
+        }
+        .read-card .proj-code-wrap {
+          border-radius: 12px;
+          margin-left: -0.25rem;
+          margin-right: -0.25rem;
+        }
+        #relatedSection {
+          padding: 0 0.15rem;
+        }
+        #engageSection .section {
+          border-radius: 14px;
+          border: 1px solid var(--line);
+          padding: 0.85rem 0.65rem;
         }
       }
 
@@ -760,7 +790,7 @@
     <div id="readProgress"></div>
 
     <div class="read-page">
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-top:1rem">
+      <div class="read-page-actions" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-top:0.7rem">
         <a class="read-back" id="backBtn" href="articles.html">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px">
             <polyline points="15 18 9 12 15 6"></polyline>

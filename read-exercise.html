@@ -187,14 +187,32 @@
       cursor: not-allowed;
     }
     @media (max-width: 768px) {
+      .read-container {
+        max-width: 100%;
+        width: 100%;
+        margin: 0.6rem auto;
+        padding: 0 0 2rem;
+      }
       .read-card {
-        padding: 2rem 1.5rem;
+        border-radius: 14px;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        padding: 1rem 0.65rem;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+      }
+      .read-header {
+        margin-bottom: 1.2rem;
+        padding-bottom: 1rem;
       }
       .read-title {
-        font-size: 2rem;
+        font-size: 1.55rem;
       }
       .read-content {
         font-size: 1rem;
+      }
+      .read-content[data-cc-custom-rendered="true"] {
+        margin-left: -0.35rem;
+        margin-right: -0.35rem;
+        width: calc(100% + 0.7rem);
       }
       .read-actions {
         flex-direction: column;
