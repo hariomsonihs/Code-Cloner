@@ -1,8 +1,9 @@
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
-import { getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, doc, getDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
-import { getAuth, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, doc, getDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getAuth, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { addImageUploadToQuill } from './quill-image.js';
 import { initMediaPicker, openMediaPicker } from './media-picker.js';
+import { initHtmlCssEditor } from './html-css-editor.js';
 
 const firebaseConfig = window.__env || {};
 const app = initializeApp(firebaseConfig);
@@ -13,6 +14,7 @@ let editingId = null;
 let selectedCategory = null;
 let selectedCourse = null;
 let quill;
+let htmlCssEditor;
 
 const editorFonts = ['outfit', 'poppins', 'playfair', 'roboto-mono', 'dancing', 'pacifico', 'caveat', 'bebas', 'raleway', 'times'];
 
@@ -56,6 +58,27 @@ function extractDriveFileId(url) {
   return '';
 }
 
+function setDisplayMode(target, mode) {
+  const safeMode = mode === 'pdf' ? 'pdf' : 'content';
+  const hiddenId = target === 'app' ? 'appDisplayMode' : 'webDisplayMode';
+  const toggleId = target === 'app' ? 'appDisplayToggle' : 'webDisplayToggle';
+  const hidden = document.getElementById(hiddenId);
+  if (hidden) hidden.value = safeMode;
+  document.querySelectorAll(`#${toggleId} button`).forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.mode === safeMode);
+  });
+  updatePdfStatusUI();
+}
+
+function getDisplayMode(target) {
+  const hiddenId = target === 'app' ? 'appDisplayMode' : 'webDisplayMode';
+  return (document.getElementById(hiddenId)?.value || (target === 'app' ? 'pdf' : 'content')) === 'pdf' ? 'pdf' : 'content';
+}
+
+function hasRichTextContent(html) {
+  return String(html || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim().length > 0;
+}
+
 function updatePdfStatusUI() {
   const input = document.getElementById('pdfUrl');
   const statusEl = document.getElementById('pdfStatus');
@@ -64,9 +87,16 @@ function updatePdfStatusUI() {
   if (!input || !statusEl) return;
 
   const raw = input.value.trim();
+  const appMode = getDisplayMode('app');
+  const webMode = getDisplayMode('web');
+  const appLabel = appMode === 'pdf' ? 'PDF' : 'Editor Content';
+  const webLabel = webMode === 'pdf' ? 'PDF' : 'Editor Content';
+
   if (!raw) {
-    statusEl.className = 'pdf-status';
-    statusEl.textContent = '';
+    statusEl.className = (appMode === 'pdf' || webMode === 'pdf') ? 'pdf-status warn' : 'pdf-status';
+    statusEl.textContent = (appMode === 'pdf' || webMode === 'pdf')
+      ? `⚠ PDF selected (App: ${appLabel}, Web: ${webLabel}), lekin PDF link khali hai — fallback me Editor Content dikhega.`
+      : '';
     if (testBtn) testBtn.style.display = 'none';
     if (clearBtn) clearBtn.style.display = 'none';
     return;
@@ -78,10 +108,10 @@ function updatePdfStatusUI() {
   const driveId = extractDriveFileId(raw);
   if (driveId) {
     statusEl.className = 'pdf-status ok';
-    statusEl.textContent = `✓ Google Drive PDF detected (ID: ${driveId.slice(0, 12)}…) — opens natively on Android, and on Web when written content is empty.`;
+    statusEl.textContent = `✓ Google Drive PDF detected (ID: ${driveId.slice(0, 12)}…) — App: ${appLabel} • Web: ${webLabel}.`;
   } else if (/^https?:\/\//i.test(raw)) {
     statusEl.className = 'pdf-status ok';
-    statusEl.textContent = '✓ Direct URL saved — opens natively on Android, and on Web when written content is empty.';
+    statusEl.textContent = `✓ PDF URL ready — App: ${appLabel} • Web: ${webLabel}.`;
   } else {
     statusEl.className = 'pdf-status warn';
     statusEl.textContent = '⚠ Please enter a full https:// Google Drive or direct PDF link.';
@@ -125,6 +155,7 @@ function setupEditor() {
 
   addImageUploadToQuill(quill, app);
   initMediaPicker(app);
+  htmlCssEditor = initHtmlCssEditor('htmlCssMount', { label: 'exercise' });
 
   document.getElementById('insertMediaBtn')?.addEventListener('click', () => {
     openMediaPicker((url) => insertImageInEditor(url));
@@ -249,8 +280,18 @@ async function loadExercises() {
 
       const row = document.createElement('tr');
       const hasPdf = Boolean((exercise.pdfUrl || '').trim());
+      const hasUrl = Boolean((exercise.customUrl || '').trim());
+      const hasCustom = Boolean((exercise.customHtml || '').trim());
+      const hasWritten = hasRichTextContent(exercise.content) || hasUrl || hasCustom;
+      const appMode = exercise.appDisplayMode === 'content' ? 'content' : (exercise.appDisplayMode === 'pdf' ? 'pdf' : (hasPdf ? 'pdf' : 'content'));
+      const webMode = exercise.webDisplayMode === 'pdf' ? 'pdf' : (exercise.webDisplayMode === 'content' ? 'content' : (hasPdf && !hasWritten ? 'pdf' : 'content'));
+      const modeBadges = hasPdf
+        ? `<span class="mode-badge ${appMode}" title="Mobile App shows ${appMode === 'pdf' ? 'PDF' : 'Editor Content'}">APP: ${appMode.toUpperCase()}</span><span class="mode-badge ${webMode}" title="Website shows ${webMode === 'pdf' ? 'PDF' : 'Editor Content'}">WEB: ${webMode.toUpperCase()}</span>`
+        : '';
+      const isEditorOverride = (hasUrl || hasCustom) && exercise.contentDisplayMode === 'editor';
+      const customBadges = `${hasUrl ? `<span class="hc-table-badge url${isEditorOverride ? ' off' : ''}" title="Hosted Web Page URL">LIVE URL</span>` : ''}${hasCustom ? `<span class="hc-table-badge${isEditorOverride ? ' off' : ''}" title="Custom HTML/CSS design">HTML/CSS</span>` : ''}${isEditorOverride ? '<span class="hc-table-badge editor" title="Showing Rich Editor content">EDITOR</span>' : ''}`;
       row.innerHTML = `
-        <td><strong>${escapeHtml(exercise.title || 'Untitled Exercise')}</strong>${hasPdf ? '<span class="pdf-table-badge" title="Opens natively as PDF in Android app">PDF</span>' : ''}</td>
+        <td><strong>${escapeHtml(exercise.title || 'Untitled Exercise')}</strong>${hasPdf ? '<span class="pdf-table-badge" title="PDF attached">PDF</span>' : ''}${modeBadges}${customBadges}</td>
         <td>${parseOrder(exercise.order)}</td>
         <td>${exercise.views || 0}</td>
         <td>${createdDate}</td>
@@ -310,7 +351,22 @@ async function editExercise(id) {
     document.getElementById('pdfUrl').value = exercise.pdfUrl || '';
     document.getElementById('order').value = parseOrder(exercise.order);
     quill.root.innerHTML = exercise.content || '';
-    updatePdfStatusUI();
+    htmlCssEditor?.setValue({
+      contentDisplayMode: exercise.contentDisplayMode || '',
+      customUrl: exercise.customUrl || '',
+      customHtml: exercise.customHtml || '',
+      customCss: exercise.customCss || ''
+    });
+    const hasPdf = Boolean((exercise.pdfUrl || '').trim());
+    const hasWritten = hasRichTextContent(exercise.content) || Boolean((exercise.customUrl || '').trim()) || Boolean((exercise.customHtml || '').trim());
+    const savedAppMode = exercise.appDisplayMode === 'content' || exercise.appDisplayMode === 'pdf'
+      ? exercise.appDisplayMode
+      : (hasPdf ? 'pdf' : 'content');
+    const savedWebMode = exercise.webDisplayMode === 'content' || exercise.webDisplayMode === 'pdf'
+      ? exercise.webDisplayMode
+      : (hasPdf && !hasWritten ? 'pdf' : 'content');
+    setDisplayMode('app', savedAppMode);
+    setDisplayMode('web', savedWebMode);
     document.getElementById('modal').style.display = 'flex';
   } catch (error) {
     console.error('Error loading exercise:', error);
@@ -342,7 +398,9 @@ function openAddModal() {
   document.getElementById('exerciseForm').reset();
   document.getElementById('pdfUrl').value = '';
   quill.root.innerHTML = '';
-  updatePdfStatusUI();
+  htmlCssEditor?.reset();
+  setDisplayMode('app', 'pdf');
+  setDisplayMode('web', 'content');
   document.getElementById('modal').style.display = 'flex';
 }
 
@@ -360,10 +418,24 @@ async function saveExercise(event) {
     return;
   }
 
+  if (htmlCssEditor && !htmlCssEditor.validate()) {
+    return;
+  }
+  const hc = htmlCssEditor ? htmlCssEditor.getValue() : { contentDisplayMode: 'editor', customUrl: '', customHtml: '', customCss: '' };
+
+  const appDisplayMode = getDisplayMode('app');
+  const webDisplayMode = getDisplayMode('web');
+
   const payload = {
     title: document.getElementById('title').value.trim(),
     content: quill.root.innerHTML,
+    contentDisplayMode: hc.contentDisplayMode,
+    customUrl: hc.customUrl,
+    customHtml: hc.customHtml,
+    customCss: hc.customCss,
     pdfUrl,
+    appDisplayMode,
+    webDisplayMode,
     order: parseOrder(document.getElementById('order').value),
     updatedAt: serverTimestamp()
   };
@@ -411,6 +483,12 @@ function bindEvents() {
   document.getElementById('exerciseForm').addEventListener('submit', saveExercise);
 
   document.getElementById('pdfUrl')?.addEventListener('input', updatePdfStatusUI);
+  document.querySelectorAll('#appDisplayToggle button').forEach((btn) => {
+    btn.addEventListener('click', () => setDisplayMode('app', btn.dataset.mode));
+  });
+  document.querySelectorAll('#webDisplayToggle button').forEach((btn) => {
+    btn.addEventListener('click', () => setDisplayMode('web', btn.dataset.mode));
+  });
   document.getElementById('clearPdfBtn')?.addEventListener('click', () => {
     const input = document.getElementById('pdfUrl');
     if (input) {

@@ -110,15 +110,33 @@
     .read-content table {
       display: block;
       overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
+      touch-action: pan-x pan-y;
       width: 100% !important;
     }
     .read-content pre {
-      background: #f5f7fa;
-      padding: 1.5rem;
+      background: #0d1117;
+      color: #e6edf3;
+      padding: 1.25rem;
       border-radius: 12px;
       overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
+      touch-action: pan-x pan-y;
+      white-space: pre;
+      word-break: normal;
+      overflow-wrap: normal;
       margin: 1.5rem 0;
+      border: 1px solid rgba(148, 163, 184, 0.2);
       border-left: 4px solid #667eea;
+      position: relative;
+    }
+    .read-content pre code {
+      white-space: pre;
+      word-break: normal;
+      overflow-wrap: normal;
     }
     .read-content code {
       font-family: 'Courier New', monospace;
@@ -351,6 +369,8 @@
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
     import { getFirestore, collection, getDocs, doc, getDoc, updateDoc, increment, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
     import { hasMeaningfulHtmlContent, renderNativePdfInto, clearNativePdfFrom } from './native-pdf-web.js';
+    import { renderCustomHtmlInto, clearCustomHtmlFrom } from './custom-html-renderer.js';
+    import { highlightAllCodeBlocks } from './syntax-highlighter.js';
 
     const firebaseConfig = window.__env || {};
     const app = initializeApp(firebaseConfig);
@@ -423,18 +443,40 @@
 
         const exercise = exerciseDoc.data();
         const pdfUrl = String(exercise.pdfUrl || exercise.pdfLink || exercise.pdf_url || '').trim();
+        const customUrl = String(exercise.customUrl || '').trim();
+        const customHtml = String(exercise.customHtml || '').trim();
+        const customCss = String(exercise.customCss || '').trim();
         document.getElementById('exerciseTitle').textContent = exercise.title;
         document.getElementById('viewCount').textContent = exercise.views || 0;
         const container = document.getElementById('exerciseContent');
-        if (!hasMeaningfulHtmlContent(exercise.content) && pdfUrl) {
+        const hasCustom = Boolean(customUrl) || Boolean(customHtml);
+        const hasEditorText = hasMeaningfulHtmlContent(exercise.content);
+        const hasWritten = hasEditorText || hasCustom;
+        const contentMode = String(exercise.contentDisplayMode || '').trim().toLowerCase();
+        const useCustomOnWeb = hasCustom && (contentMode !== 'editor' || !hasEditorText);
+        const webMode = String(exercise.webDisplayMode || '').trim().toLowerCase();
+        const showPdfOnWeb = Boolean(pdfUrl) && (
+          webMode === 'pdf' ||
+          (webMode !== 'content' && !hasWritten) ||
+          !hasWritten
+        );
+        if (showPdfOnWeb) {
+          clearCustomHtmlFrom(container);
           renderNativePdfInto(container, {
             pdfUrl,
             title: exercise.title,
             showTitleHeader: false
           });
+        } else if (useCustomOnWeb) {
+          clearNativePdfFrom(container);
+          container.classList.remove('ql-editor');
+          renderCustomHtmlInto(container, { customUrl, customHtml, customCss, title: exercise.title || 'Exercise' });
         } else {
           clearNativePdfFrom(container);
+          clearCustomHtmlFrom(container);
+          container.classList.add('ql-editor');
           container.innerHTML = exercise.content || '<p>No content available</p>';
+          highlightAllCodeBlocks(container, { showLangBadge: true, forceDark: true });
         }
         setPageSeo({
           title: `${exercise.title} Notes | Code Cloner Learning Hub`,

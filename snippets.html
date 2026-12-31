@@ -258,6 +258,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-css.min.js"></script>
     <script type="module" src="content-page.js"></script>
     <script type="module">
+      import { highlightAllCodeBlocks, detectLanguage } from './syntax-highlighter.js';
       function esc(t) { return String(t ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;"); }
 
       function unescapeHtml(text) {
@@ -314,7 +315,7 @@
 
           codeBlocksHtml = codeFiles.map((file, idx) => {
             const cleanCode = file.code ? unescapeHtml(file.code) : '';
-            const safeLang = String(file.language || snippet.language || 'javascript').replace(/[^a-z0-9_-]/gi, '') || 'javascript';
+            const safeLang = detectLanguage(cleanCode, file.name || file.language || snippet.language || '');
             const fileLabel = file.name || safeLang;
             return `
               <div class="snippet-code-block ${idx === 0 ? 'active' : ''}" data-tab="${idx}">
@@ -322,7 +323,7 @@
                   <span class="snippet-code-label">${esc(fileLabel)}</span>
                   <button class="copy-btn" type="button" data-copy-idx="${idx}">Copy Code</button>
                 </div>
-                <pre><code class="language-${safeLang}">${esc(cleanCode)}</code></pre>
+                <pre data-lang="${esc(safeLang)}"><code class="language-${esc(safeLang)}">${esc(cleanCode)}</code></pre>
               </div>
             `;
           }).join('');
@@ -385,7 +386,7 @@
           });
         });
 
-        if (window.Prism) Prism.highlightAllUnder(modalBody);
+        highlightAllCodeBlocks(modalBody, { showLangBadge: true, forceDark: true });
         modal.classList.add("show");
         document.body.style.overflow = "hidden";
       };

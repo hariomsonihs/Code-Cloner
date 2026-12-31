@@ -2615,6 +2615,13 @@ a {
   border: 1px solid #3e4451;
   border-radius: 14px;
   overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+  white-space: pre;
+  word-break: normal;
+  overflow-wrap: normal;
   font-family: 'Fira Code', Consolas, "Courier New", monospace;
   font-size: 0.9rem;
   line-height: 1.6;
@@ -2626,10 +2633,22 @@ a {
   padding: 1.2rem;
   background: transparent;
   color: #d4d4d4;
+  white-space: pre;
+  word-break: normal;
+  overflow-wrap: normal;
   font-family: 'Fira Code', Consolas, "Courier New", monospace;
   font-size: 0.9rem;
   line-height: 1.7;
   font-weight: 500;
+}
+
+.ql-editor table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
 }
 
 /* Inline code */

@@ -76,6 +76,7 @@
         <div class="field full"><label>Full Content (Rich Editor)</label>
           <div id="articleEditor" style="min-height:220px"></div>
         </div>
+        <div class="field full" id="htmlCssMount"></div>
         <div class="field full"><label>Tags (comma separated)</label><input class="input" id="f-tags" placeholder="javascript, beginner, es6"/></div>
         <div class="field full"><label>Thumbnail Image URL <span style="font-weight:400;color:#888;font-size:.8rem">(optional)</span></label>
           <div style="display:flex;gap:.5rem;align-items:flex-end">
@@ -171,6 +172,7 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
 import { saveNotification } from "./notif-helper.js";
 import { addImageUploadToQuill } from "./quill-image.js";
 import { initMediaPicker, openMediaPicker } from "./media-picker.js";
+import { initHtmlCssEditor } from "./html-css-editor.js";
 
 // Register custom fonts with Quill
 const Font = Quill.import('formats/font');
@@ -206,6 +208,7 @@ const db = getFirestore(app);
 const auth = getAuth(app);
 addImageUploadToQuill(quill, app);
 initMediaPicker(app);
+const htmlCssEditor = initHtmlCssEditor("htmlCssMount", { label: "article" });
 
 // Media picker button handler
 document.getElementById('chooseImageBtn').addEventListener('click', () => {
@@ -256,6 +259,7 @@ let allDocs = [];
 function resetForm() {
   ["f-title","f-category","f-readTime","f-description","f-tags","f-imageUrl"].forEach(id => document.getElementById(id).value = "");
   quill.setContents([]);
+  htmlCssEditor.reset();
   editId = null;
   updatePreview();
 }
@@ -267,12 +271,14 @@ document.getElementById("saveBtn").addEventListener("click", async () => {
   const category = document.getElementById("f-category").value.trim();
   const description = document.getElementById("f-description").value.trim();
   if (!title || !category || !description) { toast("Title, Category and Description are required.", "error"); return; }
+  if (!htmlCssEditor.validate()) return;
 
   const data = {
     title, category,
     readTime: document.getElementById("f-readTime").value.trim(),
     description,
     content: quill.root.innerHTML,
+    ...htmlCssEditor.getValue(),
     tags: document.getElementById("f-tags").value.trim(),
     imageUrl: document.getElementById("f-imageUrl").value.trim(),
   };
@@ -365,7 +371,7 @@ function renderList() {
   tbody.innerHTML = filtered.map(d => `
     <tr>
       <td><input type="checkbox" class="row-check" data-id="${d.id}" ${selectedIds.has(d.id)?'checked':''} onchange="toggleSelect('${d.id}',this.checked)"/></td>
-      <td><div class="td-title">${esc(d.title)}</div><div class="td-muted">${esc(d.tags||"")}</div></td>
+      <td><div class="td-title">${esc(d.title)}${(d.customUrl||"").trim() ? `<span class="hc-table-badge url${d.contentDisplayMode==='editor'?' off':''}" title="Hosted Web Page URL${d.contentDisplayMode==='editor'?' (Hidden — Editor mode active)':''}">LIVE URL</span>` : ''}${(d.customHtml||"").trim() ? `<span class="hc-table-badge${d.contentDisplayMode==='editor'?' off':''}" title="Custom HTML/CSS${d.contentDisplayMode==='editor'?' (Hidden — Editor mode active)':''}">HTML/CSS</span>` : ''}${((d.customUrl||"").trim()||(d.customHtml||"").trim())&&d.contentDisplayMode==='editor'?'<span class="hc-table-badge editor" title="Showing Rich Editor content">EDITOR</span>':''}</div><div class="td-muted">${esc(d.tags||"")}</div></td>
       <td><span class="badge badge-blue">${esc(d.category)}</span></td>
       <td><span class="badge badge-gray">${esc(d.readTime||"—")}</span></td>
       <td class="td-muted">${formatDate(d.createdAt)}</td>
@@ -403,6 +409,7 @@ window.editDoc = function(id) {
   document.getElementById("f-tags").value = d.tags||"";
   document.getElementById("f-imageUrl").value = d.imageUrl||"";
   quill.root.innerHTML = d.content || "";
+  htmlCssEditor.setValue({ contentDisplayMode: d.contentDisplayMode || "", customUrl: d.customUrl || "", customHtml: d.customHtml || "", customCss: d.customCss || "" });
   document.getElementById("formTitle").textContent = "Edit Article";
   formCard.style.display = "block";
   updatePreview();

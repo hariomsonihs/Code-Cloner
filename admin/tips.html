@@ -59,6 +59,7 @@
         <div class="field full"><label>Full Content (Rich Editor)</label>
           <div id="tipEditor" style="min-height:220px"></div>
         </div>
+        <div class="field full" id="htmlCssMount"></div>
         <div class="field"><label>Tags</label><input class="input" id="f-tags" placeholder="css, tips, layout"/></div>
         <div class="field"><label>Thumbnail Image URL <span style="font-weight:400;color:#888;font-size:.8rem">(optional)</span></label>
           <div style="display:flex;gap:.5rem;align-items:flex-end">
@@ -152,6 +153,7 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
 import { saveNotification } from "./notif-helper.js";
 import { addImageUploadToQuill } from "./quill-image.js";
 import { initMediaPicker, openMediaPicker } from "./media-picker.js";
+import { initHtmlCssEditor } from "./html-css-editor.js";
 
 // Register custom fonts with Quill
 const Font = Quill.import('formats/font');
@@ -184,6 +186,7 @@ const cfg=window.__env||{};
 const app=initializeApp(cfg); const db=getFirestore(app); const auth=getAuth(app);
 addImageUploadToQuill(quill, app);
 initMediaPicker(app);
+const htmlCssEditor = initHtmlCssEditor("htmlCssMount", { label: "tip" });
 
 // Media picker button
 document.getElementById('chooseImageBtn').addEventListener('click', () => {
@@ -208,14 +211,15 @@ function toast(msg,type="success"){let w=document.getElementById("tw");if(!w){w=
 function formatDate(ts){if(!ts)return"—";const d=ts.toDate?ts.toDate():new Date(ts);return d.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});}
 
 let editId=null,allDocs=[];
-function resetForm(){["f-title","f-category","f-readTime","f-description","f-tags","f-example","f-imageUrl"].forEach(id=>document.getElementById(id).value="");quill.setContents([]);editId=null;updatePreview();}
+function resetForm(){["f-title","f-category","f-readTime","f-description","f-tags","f-example","f-imageUrl"].forEach(id=>document.getElementById(id).value="");quill.setContents([]);htmlCssEditor.reset();editId=null;updatePreview();}
 document.getElementById("clearBtn").addEventListener("click",resetForm);
 
 document.getElementById("saveBtn").addEventListener("click",async()=>{
   const title=document.getElementById("f-title").value.trim();
   const description=document.getElementById("f-description").value.trim();
   if(!title||!description){toast("Title and Description are required.","error");return;}
-  const data={title,category:document.getElementById("f-category").value.trim(),readTime:document.getElementById("f-readTime").value.trim(),description,body:quill.root.innerHTML,example:document.getElementById("f-example").value.trim(),tags:document.getElementById("f-tags").value.trim(),imageUrl:document.getElementById("f-imageUrl").value.trim()};
+  if(!htmlCssEditor.validate())return;
+  const data={title,category:document.getElementById("f-category").value.trim(),readTime:document.getElementById("f-readTime").value.trim(),description,body:quill.root.innerHTML,...htmlCssEditor.getValue(),example:document.getElementById("f-example").value.trim(),tags:document.getElementById("f-tags").value.trim(),imageUrl:document.getElementById("f-imageUrl").value.trim()};
   try{if(editId){await updateDoc(doc(db,"tips",editId),data);toast("Tip updated ✓");}else{data.createdAt=serverTimestamp();const ref=await addDoc(collection(db,"tips"),data);await saveNotification(data.title,data.category,"tips",ref.id);toast("Tip added ✓");}formCard.style.display="none";resetForm();}catch(e){toast("Error: "+e.message,"error");}
 });
 
@@ -230,12 +234,12 @@ document.getElementById("bulkDeleteBtn").addEventListener("click",async()=>{if(!
 document.getElementById("bulkClearBtn").addEventListener("click",()=>{selectedIds.clear();document.querySelectorAll(".row-check").forEach(cb=>cb.checked=false);document.getElementById("selectAll").checked=false;updateBulkBar();});
 window.toggleSelect=function(id,checked){if(checked)selectedIds.add(id);else selectedIds.delete(id);updateBulkBar();const all=document.querySelectorAll(".row-check");document.getElementById("selectAll").checked=all.length>0&&[...all].every(c=>c.checked);};
 onSnapshot(query(collection(db,"tips"),orderBy("createdAt","desc")),snap=>{allDocs=snap.docs.map(d=>({id:d.id,...d.data()}));document.getElementById("tipCount").textContent=allDocs.length;const cats=[...new Set(allDocs.map(d=>d.category).filter(Boolean))];const cf=document.getElementById("categoryFilter");const prev=cf.value;cf.innerHTML=`<option value="">All Categories</option>`+cats.map(c=>`<option value="${esc(c)}" ${prev===c?'selected':''}>${esc(c)}</option>`).join("");renderList();});
-function renderList(){const q=searchInput.value.toLowerCase();const cat=categoryFilter.value;const filtered=allDocs.filter(d=>(!q||(d.title+d.category+d.tags).toLowerCase().includes(q))&&(!cat||d.category===cat));const tbody=document.getElementById("tipList");if(!filtered.length){tbody.innerHTML=`<tr><td colspan="6"><div class="empty-state"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg><p>No tips found.</p></div></td></tr>`;return;}tbody.innerHTML=filtered.map(d=>`<tr><td><input type="checkbox" class="row-check" data-id="${d.id}" ${selectedIds.has(d.id)?'checked':''} onchange="toggleSelect('${d.id}',this.checked)"/></td><td><div class="td-title">${esc(d.title)}</div></td><td><span class="badge badge-green">${esc(d.category||"—")}</span></td><td class="td-muted">${esc(d.tags||"—")}</td><td class="td-muted">${formatDate(d.createdAt)}</td><td><div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn btn-sm" style="background:${d.featured?'#fef08a':'rgba(245,158,11,.08)'};color:${d.featured?'#854d0e':'var(--orange)'};border:1.5px solid rgba(245,158,11,.3)" onclick="toggleFeatured('${d.id}',${!!d.featured})">${d.featured?'⭐ Featured':'☆ Feature'}</button><button class="btn btn-green btn-sm" onclick="editDoc('${d.id}')">Edit</button><button class="btn btn-danger btn-sm" onclick="delDoc('${d.id}')">Delete</button></div></td></tr>`).join("");}
+function renderList(){const q=searchInput.value.toLowerCase();const cat=categoryFilter.value;const filtered=allDocs.filter(d=>(!q||(d.title+d.category+d.tags).toLowerCase().includes(q))&&(!cat||d.category===cat));const tbody=document.getElementById("tipList");if(!filtered.length){tbody.innerHTML=`<tr><td colspan="6"><div class="empty-state"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg><p>No tips found.</p></div></td></tr>`;return;}tbody.innerHTML=filtered.map(d=>`<tr><td><input type="checkbox" class="row-check" data-id="${d.id}" ${selectedIds.has(d.id)?'checked':''} onchange="toggleSelect('${d.id}',this.checked)"/></td><td><div class="td-title">${esc(d.title)}${(d.customUrl||"").trim()?`<span class="hc-table-badge url${d.contentDisplayMode==='editor'?' off':''}" title="Hosted Web Page URL">LIVE URL</span>`:''}${(d.customHtml||"").trim()?`<span class="hc-table-badge${d.contentDisplayMode==='editor'?' off':''}" title="Custom HTML/CSS">HTML/CSS</span>`:''}${((d.customUrl||"").trim()||(d.customHtml||"").trim())&&d.contentDisplayMode==='editor'?'<span class="hc-table-badge editor" title="Showing Rich Editor content">EDITOR</span>':''}</div></td><td><span class="badge badge-green">${esc(d.category||"—")}</span></td><td class="td-muted">${esc(d.tags||"—")}</td><td class="td-muted">${formatDate(d.createdAt)}</td><td><div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn btn-sm" style="background:${d.featured?'#fef08a':'rgba(245,158,11,.08)'};color:${d.featured?'#854d0e':'var(--orange)'};border:1.5px solid rgba(245,158,11,.3)" onclick="toggleFeatured('${d.id}',${!!d.featured})">${d.featured?'⭐ Featured':'☆ Feature'}</button><button class="btn btn-green btn-sm" onclick="editDoc('${d.id}')">Edit</button><button class="btn btn-danger btn-sm" onclick="delDoc('${d.id}')">Delete</button></div></td></tr>`).join("");}
 
 window.toggleFeatured = async function(id, isFeatured) {
   try { await updateDoc(doc(db,"tips",id),{featured:!isFeatured}); toast(!isFeatured?"⭐ Featured":"Feature removed"); } catch(e){toast("Error: "+e.message,"error");}
 };
-window.editDoc=function(id){const d=allDocs.find(x=>x.id===id);if(!d)return;editId=id;document.getElementById("f-title").value=d.title||"";document.getElementById("f-category").value=d.category||"";document.getElementById("f-readTime").value=d.readTime||"";document.getElementById("f-description").value=d.description||"";document.getElementById("f-tags").value=d.tags||"";document.getElementById("f-example").value=d.example||"";document.getElementById("f-imageUrl").value=d.imageUrl||"";quill.root.innerHTML=d.body||"";document.getElementById("formTitle").textContent="Edit Tip";formCard.style.display="block";updatePreview();formCard.scrollIntoView({behavior:"smooth"});};
+window.editDoc=function(id){const d=allDocs.find(x=>x.id===id);if(!d)return;editId=id;document.getElementById("f-title").value=d.title||"";document.getElementById("f-category").value=d.category||"";document.getElementById("f-readTime").value=d.readTime||"";document.getElementById("f-description").value=d.description||"";document.getElementById("f-tags").value=d.tags||"";document.getElementById("f-example").value=d.example||"";document.getElementById("f-imageUrl").value=d.imageUrl||"";quill.root.innerHTML=d.body||"";htmlCssEditor.setValue({contentDisplayMode:d.contentDisplayMode||"",customUrl:d.customUrl||"",customHtml:d.customHtml||"",customCss:d.customCss||""});document.getElementById("formTitle").textContent="Edit Tip";formCard.style.display="block";updatePreview();formCard.scrollIntoView({behavior:"smooth"});};
 window.delDoc=async function(id){if(!confirm("Delete this tip?"))return;try{await deleteDoc(doc(db,"tips",id));toast("Deleted ✓");}catch(e){toast(e.message,"error");}};
 
 // ── GitHub JSON Import ──

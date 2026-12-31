@@ -4,6 +4,20 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { app } from "./firebase-config.js";
 import { escapeHtml, formatDate, initShellNavigation, iconSvg, TYPE_LABELS, TYPE_SINGULAR } from "./ui.js";
 import { initNotifications } from "./notifications.js";
+import { renderCustomHtmlInto } from "./custom-html-renderer.js";
+import { detectLanguage, highlightCodeToHtml, getLanguageLabel, highlightAllCodeBlocks, ensureSyntaxThemeInDocument } from "./syntax-highlighter.js";
+
+function hasRichText(raw) {
+  return String(raw || "").replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim().length > 0;
+}
+
+function shouldRenderCustom(data, editorHtml) {
+  const hasCustom = Boolean((data?.customUrl || "").trim() || (data?.customHtml || "").trim());
+  if (!hasCustom) return false;
+  const mode = String(data?.contentDisplayMode || "").trim().toLowerCase();
+  if (mode === "editor") return !hasRichText(editorHtml);
+  return true;
+}
 
 initShellNavigation();
 initNotifications();
@@ -215,55 +229,35 @@ function esc(t){return String(t??"").replaceAll("&","&amp;").replaceAll("<","&lt
 // Fix code blocks for syntax highlighting
 function fixCodeBlocks(container) {
   if (!container) return;
-  
-  // Find all <pre> tags that don't have <code> inside
+  ensureSyntaxThemeInDocument();
+
+  // Save clean code text before adding copy buttons or badges
   container.querySelectorAll('pre').forEach(pre => {
-    // Skip if already has code tag
-    if (pre.querySelector('code')) return;
-    
-    // Get the text content
-    const text = pre.textContent || pre.innerText;
-    
-    // Detect language from content
-    let lang = 'javascript'; // default
-    if (text.includes('def ') || text.includes('import ') && text.includes('from ')) lang = 'python';
-    else if (text.includes('<?php')) lang = 'php';
-    else if (text.includes('<!DOCTYPE') || text.includes('<html')) lang = 'markup';
-    else if (text.includes('SELECT ') || text.includes('INSERT ')) lang = 'sql';
-    else if (text.includes('function') || text.includes('const ') || text.includes('let ')) lang = 'javascript';
-    else if (text.includes('.class') || text.includes('public class')) lang = 'java';
-    
-    // Create code element with proper class
-    const code = document.createElement('code');
-    code.className = `language-${lang}`;
-    code.textContent = text;
-    
-    // Replace pre content with code element
-    pre.innerHTML = '';
-    pre.appendChild(code);
+    if (pre.dataset.ccRawSaved === '1') return;
+    const rawText = (pre.querySelector('code')?.textContent ?? pre.textContent ?? '');
+    pre.dataset.ccRawCode = rawText;
+    pre.dataset.ccRawSaved = '1';
   });
-  
-  // Now apply Prism highlighting
-  if (window.Prism) {
-    container.querySelectorAll('pre code').forEach(block => {
-      Prism.highlightElement(block);
-    });
-  }
-  
+
+  // Apply auto-detected colorful syntax highlighting (offline, supports Kotlin/XML/Java/JS/HTML/CSS/etc.)
+  highlightAllCodeBlocks(container, { showLangBadge: true, forceDark: true });
+
   // Add copy button to all code blocks
   container.querySelectorAll('pre').forEach(pre => {
-    if (pre.querySelector('.code-copy-btn')) return; // Skip if already has button
-    
+    if (pre.parentElement?.querySelector?.('.code-copy-btn') && pre.dataset.ccCopyAdded === '1') return;
+    if (pre.querySelector('.code-copy-btn')) return;
+    pre.dataset.ccCopyAdded = '1';
+
     const wrapper = document.createElement('div');
     wrapper.style.position = 'relative';
     pre.parentNode.insertBefore(wrapper, pre);
     wrapper.appendChild(pre);
-    
+
     const copyBtn = document.createElement('button');
     copyBtn.className = 'code-copy-btn';
     copyBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>Copy';
     copyBtn.onclick = () => {
-      const code = pre.textContent;
+      const code = pre.dataset.ccRawCode ?? pre.querySelector('code')?.textContent ?? pre.textContent;
       navigator.clipboard.writeText(code).then(() => {
         copyBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>Copied!';
         setTimeout(() => {
@@ -273,7 +267,7 @@ function fixCodeBlocks(container) {
     };
     wrapper.appendChild(copyBtn);
   });
-  
+
   // Add zoom functionality to all images
   container.querySelectorAll('img').forEach(img => {
     img.style.cursor = 'pointer';
@@ -507,9 +501,20 @@ function renderArticle(data) {
   document.title = `${data.title} | Code Cloner`;
   const bodyEl = document.getElementById("readBodyHtml");
   if (bodyEl) {
-    bodyEl.innerHTML = plainToHtml(data.content || data.description || "");
-    // Fix and highlight code blocks
-    setTimeout(() => fixCodeBlocks(bodyEl), 100);
+    if (shouldRenderCustom(data, data.content || data.description || "")) {
+      bodyEl.classList.remove("ql-editor");
+      renderCustomHtmlInto(bodyEl, {
+        customUrl: data.customUrl || "",
+        customHtml: data.customHtml || "",
+        customCss: data.customCss || "",
+        title: data.title || "Article",
+        onImageClick: openImageZoom
+      });
+    } else {
+      bodyEl.innerHTML = plainToHtml(data.content || data.description || "");
+      // Fix and highlight code blocks
+      setTimeout(() => fixCodeBlocks(bodyEl), 100);
+    }
   }
 }
 
@@ -535,18 +540,33 @@ function renderTip(data) {
     </div>
     <div class="read-body ql-editor" id="tipBodyHtml"></div>
     ${data.example ? `
-      <div style="margin-top:1.4rem">
+      <div style="margin-top:1.4rem" id="tipExampleWrap">
         <p style="font-weight:600;margin:0 0 .5rem;color:var(--text)">Code Example</p>
-        <pre style="background:rgba(221,235,255,0.6);border:1px solid var(--line);border-radius:14px;padding:1rem;overflow:auto;font-size:.88rem;color:#1a355f;line-height:1.5">${esc(data.example)}</pre>
+        <pre class="cc-syntax-dark" style="border:1px solid rgba(148,163,184,0.22);border-radius:14px;padding:1rem;overflow-x:auto;font-size:.88rem;line-height:1.6;position:relative"><code>${esc(data.example)}</code></pre>
       </div>` : ""}
     ${data.tags ? `<div class="read-tags">${data.tags.split(",").map(t=>`<span class="badge">${esc(t.trim())}</span>`).join("")}</div>` : ""}
   `;
   document.title = `${data.title} | Code Cloner`;
+  const tipExampleWrap = document.getElementById("tipExampleWrap");
+  if (tipExampleWrap) {
+    setTimeout(() => fixCodeBlocks(tipExampleWrap), 50);
+  }
   const tipEl = document.getElementById("tipBodyHtml");
   if (tipEl) {
-    tipEl.innerHTML = plainToHtml(data.body || "");
-    // Fix and highlight code blocks
-    setTimeout(() => fixCodeBlocks(tipEl), 100);
+    if (shouldRenderCustom(data, data.body || "")) {
+      tipEl.classList.remove("ql-editor");
+      renderCustomHtmlInto(tipEl, {
+        customUrl: data.customUrl || "",
+        customHtml: data.customHtml || "",
+        customCss: data.customCss || "",
+        title: data.title || "Tip",
+        onImageClick: openImageZoom
+      });
+    } else {
+      tipEl.innerHTML = plainToHtml(data.body || "");
+      // Fix and highlight code blocks
+      setTimeout(() => fixCodeBlocks(tipEl), 100);
+    }
   }
 }
 
@@ -576,9 +596,20 @@ function renderFact(data) {
   document.title = `${data.title} | Code Cloner`;
   const factEl = document.getElementById("factBodyHtml");
   if (factEl) {
-    factEl.innerHTML = data.body || plainToHtml(data.description || "");
-    // Fix and highlight code blocks
-    setTimeout(() => fixCodeBlocks(factEl), 100);
+    if (shouldRenderCustom(data, data.body || data.description || "")) {
+      factEl.classList.remove("ql-editor");
+      renderCustomHtmlInto(factEl, {
+        customUrl: data.customUrl || "",
+        customHtml: data.customHtml || "",
+        customCss: data.customCss || "",
+        title: data.title || "Fact",
+        onImageClick: openImageZoom
+      });
+    } else {
+      factEl.innerHTML = data.body || plainToHtml(data.description || "");
+      // Fix and highlight code blocks
+      setTimeout(() => fixCodeBlocks(factEl), 100);
+    }
   }
 }
 
@@ -643,9 +674,20 @@ function renderProject(data) {
   // Set description HTML safely
   const descEl = document.getElementById("projDescBody");
   if (descEl) {
-    descEl.innerHTML = plainToHtml(data.description || "");
-    // Fix and highlight code blocks
-    setTimeout(() => fixCodeBlocks(descEl), 100);
+    if (shouldRenderCustom(data, data.description || "")) {
+      descEl.classList.remove("ql-editor");
+      renderCustomHtmlInto(descEl, {
+        customUrl: data.customUrl || "",
+        customHtml: data.customHtml || "",
+        customCss: data.customCss || "",
+        title: data.name || "Project",
+        onImageClick: openImageZoom
+      });
+    } else {
+      descEl.innerHTML = plainToHtml(data.description || "");
+      // Fix and highlight code blocks
+      setTimeout(() => fixCodeBlocks(descEl), 100);
+    }
   }
 
   // Tab switching
@@ -658,31 +700,31 @@ function renderProject(data) {
     card.querySelectorAll(".proj-panel").forEach(p => p.classList.toggle("active", p.dataset.idx === idx));
   });
   
-  // Apply syntax highlighting to project code
+  // Apply auto-detected colorful syntax highlighting to project code files
   setTimeout(() => {
-    if (window.Prism) {
-      card.querySelectorAll('.proj-pre code').forEach(block => {
-        // Detect language from filename
-        const panel = block.closest('.proj-panel');
-        const idx = panel?.dataset.idx;
-        const filename = files[idx]?.name || '';
-        let lang = 'javascript';
-        
-        if (filename.endsWith('.py')) lang = 'python';
-        else if (filename.endsWith('.java')) lang = 'java';
-        else if (filename.endsWith('.html')) lang = 'markup';
-        else if (filename.endsWith('.css')) lang = 'css';
-        else if (filename.endsWith('.json')) lang = 'json';
-        else if (filename.endsWith('.sql')) lang = 'sql';
-        else if (filename.endsWith('.sh') || filename.endsWith('.bash')) lang = 'bash';
-        else if (filename.endsWith('.jsx') || filename.endsWith('.tsx')) lang = 'jsx';
-        else if (filename.endsWith('.ts')) lang = 'typescript';
-        
-        block.className = `language-${lang}`;
-        Prism.highlightElement(block);
-      });
-    }
-  }, 100);
+    ensureSyntaxThemeInDocument();
+    card.querySelectorAll('.proj-pre').forEach(pre => {
+      const block = pre.querySelector('code');
+      if (!block) return;
+      const panel = block.closest('.proj-panel');
+      const idx = panel?.dataset.idx;
+      const filename = files[idx]?.name || '';
+      const rawCode = files[idx]?.code ?? block.textContent ?? '';
+      const lang = detectLanguage(rawCode, filename);
+      block.className = `language-${lang} cc-syntax-code`;
+      block.innerHTML = highlightCodeToHtml(rawCode, lang);
+      pre.classList.add('cc-syntax-dark');
+      pre.dataset.ccLang = lang;
+      if (lang !== 'plaintext' && !pre.querySelector('.cc-lang-badge')) {
+        pre.style.position = 'relative';
+        const badge = document.createElement('span');
+        badge.className = 'cc-lang-badge';
+        badge.textContent = getLanguageLabel(lang);
+        pre.appendChild(badge);
+        pre.classList.add('cc-has-lang-badge');
+      }
+    });
+  }, 50);
 
   // Copy buttons
   card.querySelectorAll(".proj-copy-btn").forEach(btn => {
@@ -733,9 +775,20 @@ function renderResource(data) {
   document.title = `${data.title} | Code Cloner`;
   const resourceEl = document.getElementById("resourceBodyHtml");
   if (resourceEl) {
-    resourceEl.innerHTML = data.body || plainToHtml(data.description || "");
-    // Fix and highlight code blocks
-    setTimeout(() => fixCodeBlocks(resourceEl), 100);
+    if (shouldRenderCustom(data, data.body || data.description || "")) {
+      resourceEl.classList.remove("ql-editor");
+      renderCustomHtmlInto(resourceEl, {
+        customUrl: data.customUrl || "",
+        customHtml: data.customHtml || "",
+        customCss: data.customCss || "",
+        title: data.title || "Resource",
+        onImageClick: openImageZoom
+      });
+    } else {
+      resourceEl.innerHTML = data.body || plainToHtml(data.description || "");
+      // Fix and highlight code blocks
+      setTimeout(() => fixCodeBlocks(resourceEl), 100);
+    }
   }
 }
 

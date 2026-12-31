@@ -2,6 +2,8 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebas
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 import { getFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, increment, serverTimestamp, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
 import { hasMeaningfulHtmlContent, renderNativePdfInto, clearNativePdfFrom } from './native-pdf-web.js';
+import { renderCustomHtmlInto, clearCustomHtmlFrom } from './custom-html-renderer.js';
+import { highlightAllCodeBlocks, ensureSyntaxThemeInDocument } from './syntax-highlighter.js';
 
 const firebaseConfig = window.__env || {};
 const app = initializeApp(firebaseConfig);
@@ -401,24 +403,19 @@ function resolveLanguage(codeElement, preElement) {
 
 function enhanceExerciseCodeBlocks(container) {
   if (!container) return;
+  ensureSyntaxThemeInDocument();
 
   const preBlocks = [...container.querySelectorAll('pre')];
   preBlocks.forEach((pre) => {
-    let code = pre.querySelector('code');
-    if (!code) {
-      code = document.createElement('code');
-      code.textContent = pre.textContent || '';
-      pre.innerHTML = '';
-      pre.appendChild(code);
-    }
+    const rawCode = (pre.querySelector('code')?.textContent ?? pre.textContent ?? '');
+    if (!rawCode.trim()) return;
+    pre.dataset.ccRawCode = rawCode;
+  });
 
-    const language = resolveLanguage(code, pre);
-    code.className = `language-${language}`;
+  // Auto-detect & highlight every code block (offline, Kotlin/Java/XML/HTML/CSS/JS/Python/SQL/etc.)
+  highlightAllCodeBlocks(container, { showLangBadge: true, forceDark: true });
 
-    if (window.Prism && typeof window.Prism.highlightElement === 'function') {
-      window.Prism.highlightElement(code);
-    }
-
+  preBlocks.forEach((pre) => {
     let wrapper = pre.closest('.exercise-code-wrap');
     if (!wrapper) {
       wrapper = document.createElement('div');
@@ -434,7 +431,8 @@ function enhanceExerciseCodeBlocks(container) {
     button.textContent = 'Copy';
     button.addEventListener('click', async () => {
       try {
-        await navigator.clipboard.writeText(code.textContent || '');
+        const textToCopy = pre.dataset.ccRawCode ?? pre.querySelector('code')?.textContent ?? '';
+        await navigator.clipboard.writeText(textToCopy);
         button.textContent = 'Copied';
         setTimeout(() => {
           button.textContent = 'Copy';
@@ -721,7 +719,13 @@ async function loadDirectExercises() {
       urlId: docSnap.id,
       title: exercise.title || 'Untitled Exercise',
       content: exercise.content || '',
+      customUrl: String(exercise.customUrl || '').trim(),
+      customHtml: String(exercise.customHtml || '').trim(),
+      customCss: String(exercise.customCss || '').trim(),
+      contentDisplayMode: String(exercise.contentDisplayMode || '').trim().toLowerCase(),
       pdfUrl: String(exercise.pdfUrl || exercise.pdfLink || exercise.pdf_url || '').trim(),
+      appDisplayMode: String(exercise.appDisplayMode || '').trim().toLowerCase(),
+      webDisplayMode: String(exercise.webDisplayMode || '').trim().toLowerCase(),
       views: exercise.views || 0,
       order: parseOrder(exercise.order),
       path: `learning_categories/${categoryId}/courses/${courseId}/exercises/${docSnap.id}`
@@ -751,7 +755,13 @@ async function loadLegacyExercises() {
         urlId: `${topicDoc.id}__${exerciseDoc.id}`,
         title: exercise.title || 'Untitled Exercise',
         content: exercise.content || '',
+        customUrl: String(exercise.customUrl || '').trim(),
+        customHtml: String(exercise.customHtml || '').trim(),
+        customCss: String(exercise.customCss || '').trim(),
+        contentDisplayMode: String(exercise.contentDisplayMode || '').trim().toLowerCase(),
         pdfUrl: String(exercise.pdfUrl || exercise.pdfLink || exercise.pdf_url || '').trim(),
+        appDisplayMode: String(exercise.appDisplayMode || '').trim().toLowerCase(),
+        webDisplayMode: String(exercise.webDisplayMode || '').trim().toLowerCase(),
         views: exercise.views || 0,
         order: parseOrder(exercise.order),
         topicOrder: parseOrder(topicData.order),
@@ -805,15 +815,42 @@ async function renderCurrentExercise() {
     keywords: `${exercise.title.toLowerCase()}, ${courseName.toLowerCase()} exercise, coding practice, ${categoryName.toLowerCase()} tutorial, code cloner`
   });
 
-  const hasWritten = hasMeaningfulHtmlContent(exercise.content);
-  if (!hasWritten && exercise.pdfUrl) {
+  const hasCustomUrl = Boolean((exercise.customUrl || '').trim());
+  const hasCustom = hasCustomUrl || Boolean((exercise.customHtml || '').trim());
+  const hasEditorText = hasMeaningfulHtmlContent(exercise.content);
+  const hasWritten = hasEditorText || hasCustom;
+  const contentMode = String(exercise.contentDisplayMode || '').trim().toLowerCase();
+  const useCustomOnWeb = hasCustom && (contentMode !== 'editor' || !hasEditorText);
+  const webMode = String(exercise.webDisplayMode || '').trim().toLowerCase();
+  const showPdfOnWeb = Boolean(exercise.pdfUrl) && (
+    webMode === 'pdf' ||
+    (webMode !== 'content' && !hasWritten) ||
+    !hasWritten
+  );
+  if (showPdfOnWeb) {
+    clearCustomHtmlFrom(content);
     renderNativePdfInto(content, {
       pdfUrl: exercise.pdfUrl,
       title: exercise.title,
       showTitleHeader: true
     });
+  } else if (useCustomOnWeb) {
+    clearNativePdfFrom(content);
+    content.innerHTML = `
+      <h1>${escapeHtml(exercise.title)}</h1>
+      <div class="exercise-body exercise-custom-body" id="exerciseCustomBody"></div>
+    `;
+    const customContainer = content.querySelector('#exerciseCustomBody');
+    renderCustomHtmlInto(customContainer, {
+      customUrl: exercise.customUrl || '',
+      customHtml: exercise.customHtml || '',
+      customCss: exercise.customCss || '',
+      title: exercise.title || 'Exercise',
+      onImageClick: openExerciseImageZoom
+    });
   } else {
     clearNativePdfFrom(content);
+    clearCustomHtmlFrom(content);
     content.innerHTML = `
       <h1>${escapeHtml(exercise.title)}</h1>
       <div class="exercise-body ql-editor">

@@ -1,0 +1,111 @@
+<article class="cc-demo">
+  <header class="cc-demo-hero">
+    <span class="cc-demo-badge">✨ Custom HTML + CSS Demo</span>
+    <h2>Modern CSS Grid vs Flexbox — Complete Visual Guide</h2>
+    <p>
+      Ye demo file check karne ke liye banayi gayi hai. Isme custom Google Fonts, gradient hero,
+      responsive cards, image zoom, comparison table, code block, callout box aur links sab
+      ekdam native look ke saath Light aur Dark dono themes me adaptive render hote hain.
+    </p>
+    <div class="cc-demo-actions">
+      <a class="cc-demo-btn primary" href="https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_grid_layout" target="_blank" rel="noopener">Explore MDN Grid Guide →</a>
+      <a class="cc-demo-btn ghost" href="https://css-tricks.com/snippets/css/a-guide-to-flexbox/" target="_blank" rel="noopener">Flexbox Cheatsheet</a>
+    </div>
+  </header>
+
+  <section class="cc-demo-section">
+    <h3>Why Developers Love Both</h3>
+    <div class="cc-demo-grid">
+      <div class="cc-demo-card">
+        <div class="cc-demo-icon purple">1D</div>
+        <h4>Flexbox</h4>
+        <p>Ek single direction (row ya column) me buttons, navbars, badges aur cards align karne ke liye best choice.</p>
+      </div>
+      <div class="cc-demo-card">
+        <div class="cc-demo-icon teal">2D</div>
+        <h4>CSS Grid</h4>
+        <p>Rows aur columns dono ko ek saath control karo — dashboards, galleries aur full page layouts ke liye unbeatable.</p>
+      </div>
+      <div class="cc-demo-card">
+        <div class="cc-demo-icon amber">⚡</div>
+        <h4>Combine Both</h4>
+        <p>Outer page layout Grid se banao aur card ke andar ke items Flexbox se neatly align karo.</p>
+      </div>
+    </div>
+  </section>
+
+  <figure class="cc-demo-figure">
+    <img src="https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=1200&q=80" alt="Modern code editor showing colorful web layout code" />
+    <figcaption>Tap/click image to test pinch-to-zoom on Android App and lightbox zoom on Website.</figcaption>
+  </figure>
+
+  <section class="cc-demo-section">
+    <h3>Quick Comparison Table</h3>
+    <div class="cc-demo-table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>Feature</th>
+            <th>Flexbox</th>
+            <th>CSS Grid</th>
+            <th>Best For</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Layout Axis</strong></td>
+            <td>1-Dimensional</td>
+            <td>2-Dimensional</td>
+            <td>Row/Col vs Full Grid</td>
+          </tr>
+          <tr>
+            <td><strong>Content vs Layout</strong></td>
+            <td>Content-first</td>
+            <td>Layout-first</td>
+            <td>Chips vs Dashboards</td>
+          </tr>
+          <tr>
+            <td><strong>Alignment</strong></td>
+            <td>Great along main axis</td>
+            <td>Precision row + col tracks</td>
+            <td>Responsive Cards</td>
+          </tr>
+          <tr>
+            <td><strong>Browser Support</strong></td>
+            <td>99%+ global</td>
+            <td>98%+ global</td>
+            <td>All modern devices</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="cc-demo-section">
+    <h3>Responsive Card Grid Snippet</h3>
+    <p>Is snippet me auto-fit + minmax pattern use hua hai — media query likhe bina mobile se desktop tak adapt ho jaata hai:</p>
+    <pre><code class="language-css">.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 16px;
+  padding: 20px;
+}</code></pre>
+  </section>
+
+  <aside class="cc-demo-callout">
+    <strong>💡 Pro Tip:</strong>
+    <span>
+      Jab bhi AI (ChatGPT, Gemini, Claude) se custom HTML/CSS design banwao, to colors ke liye
+      <code>var(--cc-text)</code>, <code>var(--cc-heading)</code>, <code>var(--cc-surface)</code> aur
+      <code>var(--cc-border)</code> use karne ko bolo — design automatically Light aur Dark mode
+      dono me perfect dikhega!
+    </span>
+  </aside>
+</article>
