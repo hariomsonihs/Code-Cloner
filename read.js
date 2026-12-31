@@ -4,7 +4,7 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { app } from "./firebase-config.js";
 import { escapeHtml, formatDate, initShellNavigation, iconSvg, TYPE_LABELS, TYPE_SINGULAR } from "./ui.js";
 import { initNotifications } from "./notifications.js";
-import { renderCustomHtmlInto } from "./custom-html-renderer.js";
+import { renderCustomHtmlInto, renderHostedUrlInto, isValidHostedUrl, createReaderZoomController } from "./custom-html-renderer.js";
 import { detectLanguage, highlightCodeToHtml, getLanguageLabel, highlightAllCodeBlocks, ensureSyntaxThemeInDocument } from "./syntax-highlighter.js";
 
 function hasRichText(raw) {
@@ -33,10 +33,26 @@ const shareBtn = document.getElementById("shareBtn");
 const backToTop = document.getElementById("backToTop");
 const progressBar = document.getElementById("readProgress");
 
-// Back button
+// Back button (icon pill in bottom bar; keep descriptive title & aria-label)
 const backMap = { articles:"articles.html", tips:"tips.html", facts:"facts.html", projects:"projects.html", resources:"resources.html" };
 backBtn.href = backMap[type] || "articles.html";
-backBtn.textContent = "← Back to " + (TYPE_LABELS[type] || (type.charAt(0).toUpperCase() + type.slice(1)));
+const backLabel = "Back to " + (TYPE_LABELS[type] || (type.charAt(0).toUpperCase() + type.slice(1)));
+backBtn.title = backLabel;
+backBtn.setAttribute("aria-label", backLabel);
+
+let currentContentTitle = "";
+const hostedViewport = document.getElementById("hostedViewport");
+const readZoomController = createReaderZoomController({
+  outBtn: document.getElementById("readZoomOutBtn"),
+  resetBtn: document.getElementById("readZoomResetBtn"),
+  inBtn: document.getElementById("readZoomInBtn"),
+  getTarget: () => {
+    if (document.body.getAttribute("data-reader-mode") === "hosted") {
+      return hostedViewport?.querySelector("iframe[data-cc-hosted-frame]") || null;
+    }
+    return document.getElementById("readPageWrap");
+  }
+});
 
 // ── Reading Progress Bar ──
 window.addEventListener("scroll", () => {
@@ -80,11 +96,13 @@ async function pushBookmarksToCloud(arr) {
 
 function updateBookmarkBtn() {
   if (isBookmarked()) {
-    bookmarkBtn.innerHTML = `<svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:var(--brand-2);stroke:var(--brand-2);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>Saved`;
+    bookmarkBtn.innerHTML = `<svg viewBox="0 0 24 24" style="fill:currentColor;stroke:currentColor"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span class="cc-rb-label">Saved</span>`;
     bookmarkBtn.classList.add("saved");
+    bookmarkBtn.title = "Saved";
   } else {
-    bookmarkBtn.innerHTML = `<svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>Save`;
+    bookmarkBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span class="cc-rb-label">Save</span>`;
     bookmarkBtn.classList.remove("saved");
+    bookmarkBtn.title = "Save";
   }
 }
 updateBookmarkBtn();
@@ -139,7 +157,7 @@ bookmarkBtn.addEventListener("click", () => {
   if (isBookmarked()) {
     updated = bms.filter(b => !(b.id === id && b.type === type));
   } else {
-    const title = document.querySelector("#readCard h1")?.textContent || "";
+    const title = currentContentTitle || document.querySelector("#readCard h1")?.textContent || "";
     updated = [...bms, { id, type, title, savedAt: Date.now() }];
   }
   saveBookmarks(updated);
@@ -151,16 +169,16 @@ bookmarkBtn.addEventListener("click", () => {
 // ── Share ──
 const APK_URL = "https://drive.google.com/uc?export=download&id=1ke4T0rsmXHIUNlYQmNymUshvRZb7_Lfp";
 shareBtn.addEventListener("click", async () => {
-  const title = document.querySelector("#readCard h1")?.textContent || document.title;
+  const title = currentContentTitle || document.querySelector("#readCard h1")?.textContent || document.title;
   const cleanUrl = `${location.origin}${location.pathname}?type=${type}&id=${id}`;
   const shareText = `${title}\n\n🔗 Read here: ${cleanUrl}\n\n📱 Download Code Cloner App:\n${APK_URL}`;
   if (navigator.share) {
     try { await navigator.share({ title, text: shareText, url: cleanUrl }); return; } catch {}
   }
   await navigator.clipboard.writeText(shareText);
-  shareBtn.innerHTML = `<svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M20 6L9 17l-5-5"/></svg>Copied!`;
+  shareBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg><span class="cc-rb-label">Copied!</span>`;
   setTimeout(() => {
-    shareBtn.innerHTML = `<svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>Share`;
+    shareBtn.innerHTML = `<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg><span class="cc-rb-label">Share</span>`;
   }, 2000);
 });
 
@@ -950,26 +968,56 @@ async function load() {
     const currentViews = (data.views || 0) + 1;
     data._displayViews = currentViews;
     // Update URL with readable slug
-    const titleField = type === "projects" ? data.name : data.title;
+    const titleField = type === "projects" ? (data.name || data.title || "Untitled") : (data.title || "Untitled");
+    currentContentTitle = titleField;
     const slug = makeSlug(titleField);
     if (slug && !params.get("slug")) {
       const newUrl = `${location.pathname}?type=${type}&id=${id}&slug=${slug}`;
       history.replaceState(null, "", newUrl);
     }
 
-    switch (type) {
-      case "articles":  renderArticle(data);  break;
-      case "tips":      renderTip(data);      break;
-      case "facts":     renderFact(data);     break;
-      case "projects":  renderProject(data);  break;
-      case "resources": renderResource(data); break;
-      default:          renderError("Unknown content type.");
+    const editorBody = type === "articles"
+      ? (data.content || data.description || "")
+      : type === "tips"
+        ? (data.body || "")
+        : (data.body || data.description || "");
+    const useFullDisplayHosted = isValidHostedUrl(data.customUrl) && shouldRenderCustom(data, editorBody);
+
+    if (useFullDisplayHosted && hostedViewport) {
+      document.body.setAttribute("data-reader-mode", "hosted");
+      document.title = `${titleField} | Code Cloner`;
+      updateMetaTags(titleField, data.description || editorBody.substring(0, 160) || "", data.imageUrl, {
+        tags: data.tags,
+        category: data.category,
+        type,
+        createdAt: data.createdAt,
+      });
+      hostedViewport.style.display = "block";
+      renderHostedUrlInto(hostedViewport, {
+        customUrl: data.customUrl.trim(),
+        title: titleField,
+        fullViewport: true
+      });
+      readZoomController.reapply();
+      incrementViews();
+    } else {
+      document.body.setAttribute("data-reader-mode", "standard");
+      if (hostedViewport) hostedViewport.style.display = "none";
+      switch (type) {
+        case "articles":  renderArticle(data);  break;
+        case "tips":      renderTip(data);      break;
+        case "facts":     renderFact(data);     break;
+        case "projects":  renderProject(data);  break;
+        case "resources": renderResource(data); break;
+        default:          renderError("Unknown content type.");
+      }
+      // Always show views badge (even if 1st view)
+      displayViews(currentViews);
+      incrementViews();
+      loadRelated(data.category, id);
+      initEngagement();
+      readZoomController.reapply();
     }
-    // Always show views badge (even if 1st view)
-    displayViews(currentViews);
-    incrementViews();
-    loadRelated(data.category, id);
-    initEngagement();
 
     // Record in user history if logged in
     const auth = getAuth(app);
@@ -1044,7 +1092,7 @@ function initEngagement() {
     try {
       await addDoc(collection(db, type, id, "comments"), {
         name, text,
-        contentTitle: document.querySelector("#readCard h1")?.textContent || "",
+        contentTitle: currentContentTitle || document.querySelector("#readCard h1")?.textContent || "",
         contentType: type,
         contentId: id,
         createdAt: serverTimestamp()
@@ -1113,7 +1161,7 @@ feedbackSend?.addEventListener("click", () => {
   const type = document.getElementById("feedbackType").value;
   const text = document.getElementById("feedbackText").value.trim();
   if (!text) { document.getElementById("feedbackText").focus(); return; }
-  const title = document.querySelector("#readCard h1")?.textContent || document.title;
+  const title = currentContentTitle || document.querySelector("#readCard h1")?.textContent || document.title;
   const pageUrl = location.href;
   const typeLabel = type ? `\nType: ${type}` : "";
   const msg = encodeURIComponent(`📝 Feedback on: "${title}"${typeLabel}\n🔗 ${pageUrl}\n\n${text}`);

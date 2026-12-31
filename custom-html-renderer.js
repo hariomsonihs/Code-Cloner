@@ -453,20 +453,71 @@ function ensureHostedEmbedStyles() {
     }
     .cc-hosted-frame {
       width: 100%;
-      height: calc(100dvh - 80px);
+      height: calc(100dvh - 54px);
       min-height: 75dvh;
       border: 0;
       display: block;
       background: #ffffff;
       -webkit-overflow-scrolling: touch;
     }
+    .cc-hosted-wrap.cc-hosted-fullscreen {
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      max-width: none !important;
+      max-height: none !important;
+      min-width: 0 !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border-radius: 0 !important;
+      border: 0 !important;
+      overflow: hidden !important;
+      display: block !important;
+    }
+    .cc-hosted-wrap.cc-hosted-fullscreen .cc-hosted-stage {
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      max-width: none !important;
+      max-height: none !important;
+      min-width: 0 !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+      display: block !important;
+    }
+    .cc-hosted-wrap.cc-hosted-fullscreen .cc-hosted-frame {
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      width: 100%;
+      height: 100%;
+      max-width: none !important;
+      max-height: none !important;
+      min-width: 0 !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+      display: block !important;
+    }
     @media (max-width: 768px) {
       .cc-hosted-wrap {
         border-radius: 0;
       }
-      .cc-hosted-frame {
-        height: calc(100dvh - 64px);
-        min-height: calc(100dvh - 64px);
+      .cc-hosted-wrap:not(.cc-hosted-fullscreen) .cc-hosted-frame {
+        height: calc(100dvh - var(--cc-reader-bar-h, 50px));
+        min-height: calc(100dvh - var(--cc-reader-bar-h, 50px));
       }
     }
   `;
@@ -484,7 +535,95 @@ export function isValidHostedUrl(rawUrl) {
   }
 }
 
-export function renderHostedUrlInto(container, { customUrl = '', title = 'Hosted Page' } = {}) {
+export function applyReaderZoom(zoomPercent = 100, target = null) {
+  const pct = Math.min(200, Math.max(60, Number(zoomPercent) || 100));
+  const scale = pct / 100;
+
+  // Hosted cross-origin iframe zoom (scales cleanly via transform + inverse dimensions)
+  const frame = target?.matches?.('iframe[data-cc-hosted-frame]')
+    ? target
+    : target?.querySelector?.('iframe[data-cc-hosted-frame]') || document.querySelector('iframe[data-cc-hosted-frame]');
+
+  if (frame) {
+    // Always clear any leftover CSS zoom on wrapper targets so we never double-scale
+    document.querySelectorAll('[data-cc-zoom-target]').forEach((el) => {
+      if (el.style.zoom) el.style.zoom = '';
+    });
+    const isFull = Boolean(frame.closest('.cc-hosted-fullscreen'));
+    if (isFull) {
+      frame.style.position = 'absolute';
+      frame.style.top = '0';
+      frame.style.left = '0';
+      frame.style.maxWidth = 'none';
+      frame.style.maxHeight = 'none';
+    }
+    if (pct === 100) {
+      frame.style.transform = '';
+      frame.style.transformOrigin = '';
+      frame.style.width = '100%';
+      frame.style.height = isFull ? '100%' : '';
+    } else {
+      frame.style.transformOrigin = '0 0';
+      frame.style.transform = `scale(${scale})`;
+      frame.style.width = `${(100 / scale).toFixed(4)}%`;
+      frame.style.height = isFull
+        ? `${(100 / scale).toFixed(4)}%`
+        : `calc((100dvh - var(--cc-reader-bar-h, 52px)) / ${scale})`;
+    }
+    return pct;
+  }
+
+  // Standard HTML / Shadow DOM content zoom
+  const zoomTarget = target || document.querySelector('[data-cc-zoom-target]');
+  if (zoomTarget) {
+    zoomTarget.style.zoom = pct === 100 ? '' : `${pct}%`;
+  }
+  return pct;
+}
+
+export function createReaderZoomController({
+  outBtn,
+  resetBtn,
+  inBtn,
+  min = 60,
+  max = 200,
+  step = 10,
+  getTarget = () => null
+} = {}) {
+  let zoomPercent = 100;
+
+  function render() {
+    if (resetBtn) resetBtn.textContent = `${zoomPercent}%`;
+    if (outBtn) outBtn.disabled = zoomPercent <= min;
+    if (inBtn) inBtn.disabled = zoomPercent >= max;
+    applyReaderZoom(zoomPercent, getTarget());
+  }
+
+  outBtn?.addEventListener('click', () => {
+    zoomPercent = Math.max(min, zoomPercent - step);
+    render();
+  });
+  inBtn?.addEventListener('click', () => {
+    zoomPercent = Math.min(max, zoomPercent + step);
+    render();
+  });
+  resetBtn?.addEventListener('click', () => {
+    zoomPercent = 100;
+    render();
+  });
+
+  render();
+  return {
+    getZoom: () => zoomPercent,
+    setZoom: (next) => {
+      zoomPercent = Math.min(max, Math.max(min, Number(next) || 100));
+      render();
+    },
+    reapply: () => applyReaderZoom(zoomPercent, getTarget())
+  };
+}
+
+export function renderHostedUrlInto(container, { customUrl = '', title = 'Hosted Page', fullViewport = false } = {}) {
   if (!container) return false;
   const trimmedUrl = String(customUrl || '').trim();
   if (!isValidHostedUrl(trimmedUrl)) return false;
@@ -498,7 +637,7 @@ export function renderHostedUrlInto(container, { customUrl = '', title = 'Hosted
   container.setAttribute('data-cc-hosted-rendered', 'true');
 
   const wrap = document.createElement('div');
-  wrap.className = 'cc-hosted-wrap';
+  wrap.className = fullViewport ? 'cc-hosted-wrap cc-hosted-fullscreen' : 'cc-hosted-wrap';
 
   const stage = document.createElement('div');
   stage.className = 'cc-hosted-stage';

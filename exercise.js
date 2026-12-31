@@ -2,7 +2,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebas
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 import { getFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, increment, serverTimestamp, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
 import { hasMeaningfulHtmlContent, renderNativePdfInto, clearNativePdfFrom } from './native-pdf-web.js';
-import { renderCustomHtmlInto, clearCustomHtmlFrom } from './custom-html-renderer.js';
+import { renderCustomHtmlInto, renderHostedUrlInto, isValidHostedUrl, clearCustomHtmlFrom, createReaderZoomController } from './custom-html-renderer.js';
 import { highlightAllCodeBlocks, ensureSyntaxThemeInDocument } from './syntax-highlighter.js';
 
 const firebaseConfig = window.__env || {};
@@ -370,13 +370,35 @@ function updateProgressUI() {
 
 function updateMarkCompleteButton() {
   const button = document.getElementById('markComplete');
+  const label = document.getElementById('markCompleteLabel');
   if (!button) return;
 
   const currentExercise = allExercises[currentIndex];
   const completed = isExerciseCompleted(currentExercise);
 
   button.disabled = false;
-  button.textContent = completed ? '✓ Completed (Tap to Undo)' : 'Mark Complete';
+  button.classList.toggle('done', completed);
+  if (label) {
+    label.textContent = completed ? 'Done ✓' : 'Mark Done';
+  } else {
+    button.textContent = completed ? 'Done ✓' : 'Mark Done';
+  }
+}
+
+let exerciseZoomController = null;
+function initExerciseZoom() {
+  if (exerciseZoomController) return exerciseZoomController;
+  exerciseZoomController = createReaderZoomController({
+    outBtn: document.getElementById('zoomOutBtn'),
+    resetBtn: document.getElementById('zoomResetBtn'),
+    inBtn: document.getElementById('zoomInBtn'),
+    getTarget: () => {
+      const mode = document.body.getAttribute('data-reader-mode');
+      if (mode === 'hosted') return document.querySelector('#exerciseContent iframe[data-cc-hosted-frame]');
+      return document.getElementById('exerciseViewport');
+    }
+  });
+  return exerciseZoomController;
 }
 
 function detectCodeLanguage(codeText = '') {
@@ -698,8 +720,11 @@ async function loadBreadcrumb() {
       courseDetails.courseName = course.name || '';
       courseDetails.courseDescription = course.description || '';
       courseDetails.courseIcon = course.icon || 'C';
+      const courseUrl = `exercises.html?category=${categoryId}&course=${courseId}`;
       document.getElementById('breadCourse').textContent = course.name;
-      document.getElementById('breadCourse').href = `exercises.html?category=${categoryId}&course=${courseId}`;
+      document.getElementById('breadCourse').href = courseUrl;
+      const backBtn = document.getElementById('backToCourseBtn');
+      if (backBtn) backBtn.href = courseUrl;
     }
   } catch (error) {
     console.error('Error loading breadcrumb:', error);
@@ -815,44 +840,72 @@ async function renderCurrentExercise() {
     keywords: `${exercise.title.toLowerCase()}, ${courseName.toLowerCase()} exercise, coding practice, ${categoryName.toLowerCase()} tutorial, code cloner`
   });
 
-  const hasCustomUrl = Boolean((exercise.customUrl || '').trim());
+  const hasCustomUrl = isValidHostedUrl(exercise.customUrl);
   const hasCustom = hasCustomUrl || Boolean((exercise.customHtml || '').trim());
   const hasEditorText = hasMeaningfulHtmlContent(exercise.content);
   const hasWritten = hasEditorText || hasCustom;
   const contentMode = String(exercise.contentDisplayMode || '').trim().toLowerCase();
   const useCustomOnWeb = hasCustom && (contentMode !== 'editor' || !hasEditorText);
+  const useHostedFullScreen = hasCustomUrl && (contentMode !== 'editor' || !hasEditorText);
   const webMode = String(exercise.webDisplayMode || '').trim().toLowerCase();
   const showPdfOnWeb = Boolean(exercise.pdfUrl) && (
     webMode === 'pdf' ||
     (webMode !== 'content' && !hasWritten) ||
     !hasWritten
   );
+
+  const zoomBar = document.getElementById('exerciseZoomBar');
   if (showPdfOnWeb) {
+    document.body.setAttribute('data-reader-mode', 'standard');
+    if (zoomBar) zoomBar.style.display = 'none';
     clearCustomHtmlFrom(content);
     renderNativePdfInto(content, {
       pdfUrl: exercise.pdfUrl,
       title: exercise.title,
       showTitleHeader: true
     });
+  } else if (useHostedFullScreen) {
+    // True full-display mode: chapter_1/2/3.html gets 100% width & height so its own left topic sidebar shines on laptop!
+    document.body.setAttribute('data-reader-mode', 'hosted');
+    if (zoomBar) zoomBar.style.display = '';
+    clearNativePdfFrom(content);
+    renderHostedUrlInto(content, {
+      customUrl: exercise.customUrl.trim(),
+      title: exercise.title || 'Exercise',
+      fullViewport: true
+    });
+    initExerciseZoom().reapply();
   } else if (useCustomOnWeb) {
+    document.body.setAttribute('data-reader-mode', 'standard');
+    if (zoomBar) zoomBar.style.display = '';
     clearNativePdfFrom(content);
     content.innerHTML = `
-      <h1>${escapeHtml(exercise.title)}</h1>
+      <div class="cc-lesson-header">
+        <span class="cc-lesson-eyebrow">${escapeHtml(courseDetails.courseName || 'Lesson')}</span>
+        <h1>${escapeHtml(exercise.title)}</h1>
+      </div>
       <div class="exercise-body exercise-custom-body" id="exerciseCustomBody"></div>
     `;
     const customContainer = content.querySelector('#exerciseCustomBody');
     renderCustomHtmlInto(customContainer, {
-      customUrl: exercise.customUrl || '',
+      customUrl: '',
       customHtml: exercise.customHtml || '',
       customCss: exercise.customCss || '',
       title: exercise.title || 'Exercise',
       onImageClick: openExerciseImageZoom
     });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    initExerciseZoom().reapply();
   } else {
+    document.body.setAttribute('data-reader-mode', 'standard');
+    if (zoomBar) zoomBar.style.display = '';
     clearNativePdfFrom(content);
     clearCustomHtmlFrom(content);
     content.innerHTML = `
-      <h1>${escapeHtml(exercise.title)}</h1>
+      <div class="cc-lesson-header">
+        <span class="cc-lesson-eyebrow">${escapeHtml(courseDetails.courseName || 'Lesson')}</span>
+        <h1>${escapeHtml(exercise.title)}</h1>
+      </div>
       <div class="exercise-body ql-editor">
         ${exercise.content || '<p>No content available.</p>'}
       </div>
@@ -860,6 +913,8 @@ async function renderCurrentExercise() {
     const exerciseBody = content.querySelector('.exercise-body');
     enhanceExerciseCodeBlocks(exerciseBody);
     enableExerciseImageZoom(exerciseBody);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    initExerciseZoom().reapply();
   }
 
   document.getElementById('prevExercise').disabled = currentIndex === 0;
@@ -898,7 +953,8 @@ async function loadExercises() {
       document.getElementById('prevExercise').disabled = true;
       document.getElementById('nextExercise').disabled = true;
       document.getElementById('markComplete').disabled = true;
-      document.getElementById('markComplete').textContent = 'Mark Complete';
+      const mcLabel = document.getElementById('markCompleteLabel');
+      if (mcLabel) mcLabel.textContent = 'Mark Done';
       updateProgressUI();
       return;
     }
@@ -1038,6 +1094,7 @@ async function initPage() {
   setupTopDrawer();
   setupSidebarToggles();
   setupExerciseNavigation();
+  initExerciseZoom();
   await Promise.all([loadBreadcrumb(), subscribeEnrollmentProgressSync()]);
   await loadExercises();
 }
