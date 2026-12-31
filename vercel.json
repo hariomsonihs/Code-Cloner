@@ -8,6 +8,11 @@
       "source": "/admin",
       "destination": "/admin/",
       "permanent": true
+    },
+    {
+      "source": "/download",
+      "destination": "https://github.com/hariomsonihs/Code-Cloner/releases/latest/download/code_cloner_v2.2.0.apk",
+      "permanent": false
     }
   ],
   "headers": [

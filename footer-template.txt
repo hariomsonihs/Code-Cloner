@@ -65,7 +65,7 @@
               <span>Hariom Kumar</span>
             </a>
           </p>
-          <p class="site-footer-version">© 2024 Code Cloner. All rights reserved.</p>
+          <p class="site-footer-version">© 2027 Code Cloner. All rights reserved.</p>
         </div>
         
         <div class="site-footer-contact">

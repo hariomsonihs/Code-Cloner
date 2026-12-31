@@ -66,16 +66,33 @@ async function loadFeatured() {
   }
 
   const types = ["articles","tips","facts","projects","resources"];
+  const toMillis = (v) => {
+    if (!v) return 0;
+    if (typeof v.toMillis === "function") return v.toMillis();
+    if (typeof v.seconds === "number") return v.seconds * 1000;
+    const t = Date.parse(v);
+    return Number.isFinite(t) ? t : 0;
+  };
   let all = [];
-  
-  for (const t of types) {
-    try {
-      const snap = await getDocs(query(collection(db, t), where("featured", "==", true), limit(3)));
-      snap.docs.forEach(d => all.push({ id: d.id, type: t, data: d.data() }));
-      if (all.length >= 6) break;
-    } catch {}
-  }
-  
+
+  const snaps = await Promise.all(
+    types.map(t =>
+      getDocs(query(collection(db, t), where("featured", "==", true)))
+        .then(snap => snap.docs.map(d => ({ id: d.id, type: t, data: d.data() })))
+        .catch(() => [])
+    )
+  );
+  snaps.forEach(items => all.push(...items));
+
+  all.sort((a, b) => {
+    const aTime = toMillis(a.data.featuredAt) || toMillis(a.data.createdAt);
+    const bTime = toMillis(b.data.featuredAt) || toMillis(b.data.createdAt);
+    return bTime - aTime;
+  });
+
+  // Show newest featured items first; older ones gracefully rotate out past capacity
+  all = all.slice(0, 10);
+
   if (!all.length) return;
   featuredCache = all;
   featuredLoadTime = now;

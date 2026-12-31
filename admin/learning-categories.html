@@ -18,6 +18,73 @@
   <style>
     .lms-table table { min-width: 820px; }
     .icon-cell { font-size: 1.55rem; }
+    .cat-thumb {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: #f1f5f9;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-size: 1.5rem;
+      vertical-align: middle;
+    }
+    .cat-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .cat-thumb.is-svg img {
+      object-fit: contain;
+      padding: 6px;
+    }
+    .img-preview-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px dashed rgba(15, 23, 42, 0.16);
+    }
+    .img-preview-box {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      background: #fff;
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      font-size: 1.5rem;
+    }
+    .img-preview-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .img-preview-box.is-svg img {
+      object-fit: contain;
+      padding: 6px;
+    }
+    .img-preview-meta {
+      font-size: 0.78rem;
+      color: var(--muted, #64748b);
+      line-height: 1.4;
+    }
+    .field-hint {
+      display: block;
+      margin-top: 4px;
+      font-size: 0.75rem;
+      color: var(--muted, #64748b);
+    }
   </style>
 </head>
 <body class="admin-root">
@@ -112,12 +179,22 @@
       <form id="categoryForm">
         <div class="form-grid">
           <div class="field">
-            <label for="icon">Icon</label>
-            <input type="text" id="icon" class="input" placeholder="e.g. ??" required>
+            <label for="icon">Icon / Emoji (Optional)</label>
+            <input type="text" id="icon" class="input" placeholder="e.g. 💻 or leave empty">
+            <small class="field-hint">Fallback if no image URL is set.</small>
           </div>
           <div class="field">
             <label for="order">Order</label>
             <input type="number" id="order" class="input" value="0" required>
+          </div>
+          <div class="field full">
+            <label for="imageUrl">Image / Icon URL (Auto-fit on Laptop, Phone, Web &amp; App)</label>
+            <input type="url" id="imageUrl" class="input" placeholder="https://example.com/icon.png or .svg">
+            <small class="field-hint">Supports PNG, JPG, WebP, SVG &amp; GitHub blob links. Auto-resized cleanly everywhere.</small>
+            <div class="img-preview-row">
+              <div class="img-preview-box" id="imagePreviewBox">📚</div>
+              <div class="img-preview-meta" id="imagePreviewHint">Paste an image link above or use an emoji icon. Live preview updates automatically.</div>
+            </div>
           </div>
           <div class="field full">
             <label for="name">Name</label>

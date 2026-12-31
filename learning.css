@@ -2272,20 +2272,39 @@ body[data-page="learning"] .lp-cat-top {
 }
 
 body[data-page="learning"] .lp-cat-icon {
-  width: 50px;
-  height: 50px;
-  border-radius: 14px;
+  width: 54px;
+  height: 54px;
+  border-radius: 15px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  overflow: hidden;
   background: linear-gradient(135deg, var(--color-start), var(--color-end));
   color: #ffffff;
   font-family: "Space Grotesk", sans-serif;
-  font-size: 1.45rem;
+  font-size: 1.48rem;
   font-weight: 700;
   line-height: 1;
-  box-shadow: 0 10px 20px -6px rgba(15, 23, 42, 0.25);
+  box-shadow: 0 12px 24px -8px color-mix(in srgb, var(--color-start) 48%, rgba(15, 23, 42, 0.25));
   margin: 0;
+}
+
+body[data-page="learning"] .lp-cat-icon.has-img {
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  padding: 0;
+}
+
+body[data-page="learning"] .lp-cat-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+body[data-page="learning"] .lp-cat-icon.has-img.is-svg img {
+  object-fit: contain;
+  padding: 7px;
 }
 
 body[data-page="learning"] .lp-cat-arrow {
@@ -2693,10 +2712,14 @@ body[data-page="learning"] .lp-cta-btn svg {
   }
 
   body[data-page="learning"] .lp-cat-icon {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    font-size: 1.25rem;
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+    font-size: 1.28rem;
+  }
+
+  body[data-page="learning"] .lp-cat-icon.has-img.is-svg img {
+    padding: 6px;
   }
 
   body[data-page="learning"] .lp-cat-name {

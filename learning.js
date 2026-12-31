@@ -41,6 +41,26 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function isHttpUrl(value) {
+  return /^https?:\/\//i.test(String(value ?? '').trim());
+}
+
+function normalizeImageUrl(rawUrl) {
+  const raw = String(rawUrl ?? '').trim();
+  if (!raw) return '';
+  if (/^data:image\//i.test(raw)) return raw;
+  let url = raw.startsWith('//') ? `https:${raw}` : raw;
+  if (/github\.com\/.+\/blob\//i.test(url)) {
+    url = url.replace('https://github.com/', 'https://raw.githubusercontent.com/').replace('/blob/', '/');
+  }
+  return url;
+}
+
+function isSvgUrl(url) {
+  const s = String(url ?? '').toLowerCase();
+  return s.includes('image/svg') || /\.svg(\?|$|#)/.test(s);
+}
+
 function matchesCategorySearch(record, searchQuery) {
   const q = normalizeText(searchQuery);
   if (!q) return true;
@@ -181,12 +201,15 @@ function renderCategories() {
 
     const safeName = escapeHtml(record.name);
     const safeDesc = escapeHtml(record.description || 'Structured chapters, visual guides, and hands-on practice.');
-    const safeIcon = escapeHtml(record.icon || record.name.charAt(0).toUpperCase() || 'C');
+    const safeIcon = escapeHtml(record.fallbackIcon || record.name.charAt(0).toUpperCase() || 'C');
     const courseLabel = `${record.coursesCount} ${record.coursesCount === 1 ? 'course' : 'courses'}`;
+    const iconHtml = record.imageUrl
+      ? `<span class="lp-cat-icon has-img${isSvgUrl(record.imageUrl) ? ' is-svg' : ''}" aria-hidden="true"><img src="${escapeHtml(record.imageUrl)}" alt="" loading="lazy" decoding="async" data-fallback="${safeIcon}" onerror="this.parentElement.classList.remove('has-img','is-svg');this.parentElement.textContent=this.dataset.fallback"></span>`
+      : `<span class="lp-cat-icon" aria-hidden="true">${safeIcon}</span>`;
 
     card.innerHTML = `
       <div class="lp-cat-top">
-        <span class="lp-cat-icon" aria-hidden="true">${safeIcon}</span>
+        ${iconHtml}
         <span class="lp-cat-arrow" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M7 17L17 7"/><path d="M7 7h10v10"/></svg>
         </span>
@@ -263,12 +286,21 @@ async function loadCategories() {
       const courseDocs = sortDocsByOrder(coursesSnap.docs);
       const courseNames = courseDocs.map((courseDoc) => String(courseDoc.data()?.name || '').trim()).filter(Boolean);
 
+      const rawIcon = String(cat.icon ?? '').trim();
+      const rawImg = normalizeImageUrl(cat.imageUrl || cat.thumbnail || '');
+      const imageUrl = rawImg || (isHttpUrl(rawIcon) || /^data:image\//i.test(rawIcon) ? normalizeImageUrl(rawIcon) : '');
+      const fallbackIcon = (!isHttpUrl(rawIcon) && !/^data:image\//i.test(rawIcon) && rawIcon)
+        ? rawIcon
+        : (cat.name ? String(cat.name).charAt(0).toUpperCase() : 'C');
+
       return {
         id: categoryDoc.id,
         order: Number(cat.order ?? index),
         name: cat.name || 'Untitled Category',
         description: cat.description || '',
-        icon: cat.icon || (cat.name ? String(cat.name).charAt(0).toUpperCase() : 'C'),
+        icon: fallbackIcon,
+        fallbackIcon,
+        imageUrl,
         coursesCount: coursesSnap.size,
         courseNames,
         colors: categoryColors[cat.name] || { start: '#2563eb', end: '#0d9488' }

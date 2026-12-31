@@ -394,7 +394,7 @@ window.toggleSelect = function(id, checked) {
 
 window.toggleFeatured = async function(id, isFeatured) {
   try {
-    await updateDoc(doc(db, "articles", id), { featured: !isFeatured });
+    await updateDoc(doc(db, "articles", id), { featured: !isFeatured, featuredAt: !isFeatured ? serverTimestamp() : null });
     toast(!isFeatured ? "⭐ Marked as Featured" : "Feature removed");
   } catch(e) { toast("Error: "+e.message, "error"); }
 };

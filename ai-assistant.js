@@ -133,9 +133,9 @@ function injectSiteFooter() {
         <a class="site-footer-pill" href="https://linkedin.com/in/hariomsonihs" target="_blank" rel="noopener">LinkedIn</a>
         <a class="site-footer-pill" href="https://instagram.com/hariomsonihs" target="_blank" rel="noopener">Instagram</a>
         <a class="site-footer-pill" href="https://github.com/hariomsonihs" target="_blank" rel="noopener">GitHub</a>
-        <a class="site-footer-pill" href="https://drive.google.com/uc?export=download&id=1ke4T0rsmXHIUNlYQmNymUshvRZb7_Lfp" target="_blank" rel="noopener">Android App</a>
+        <a class="site-footer-pill" href="https://github.com/hariomsonihs/Code-Cloner/releases/latest/download/code_cloner_v2.2.0.apk" target="_blank" rel="noopener">Android App</a>
       </div>
-      <p class="site-footer-credit">Built by Hariom Kumar | Version 1.0</p>
+      <p class="site-footer-credit">Built by Hariom Kumar &bull; &copy; 2027 Code Cloner. All rights reserved.</p>
     </div>
   `;
 

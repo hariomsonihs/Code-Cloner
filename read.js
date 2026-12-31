@@ -167,7 +167,7 @@ bookmarkBtn.addEventListener("click", () => {
 });
 
 // ── Share ──
-const APK_URL = "https://drive.google.com/uc?export=download&id=1ke4T0rsmXHIUNlYQmNymUshvRZb7_Lfp";
+const APK_URL = "https://github.com/hariomsonihs/Code-Cloner/releases/latest/download/code_cloner_v2.2.0.apk";
 shareBtn.addEventListener("click", async () => {
   const title = currentContentTitle || document.querySelector("#readCard h1")?.textContent || document.title;
   const cleanUrl = `${location.origin}${location.pathname}?type=${type}&id=${id}`;
