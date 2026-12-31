@@ -6,18 +6,19 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 const categoryColors = {
-  'Web Development': { start: '#667eea', end: '#764ba2' },
-  'App Development': { start: '#f093fb', end: '#f5576c' },
-  'Programming': { start: '#4facfe', end: '#00f2fe' },
-  'Data Science': { start: '#43e97b', end: '#38f9d7' },
-  'DevOps': { start: '#fa709a', end: '#fee140' },
-  'Database': { start: '#30cfd0', end: '#330867' },
-  'Cloud Computing': { start: '#a8edea', end: '#fed6e3' },
-  'Cybersecurity': { start: '#ff9a9e', end: '#fecfef' }
+  'Web Development': { start: '#2563eb', end: '#06b6d4' },
+  'App Development': { start: '#ec4899', end: '#f97316' },
+  'Programming': { start: '#4f46e5', end: '#38bdf8' },
+  'Data Science': { start: '#059669', end: '#14b8a6' },
+  'DevOps': { start: '#e11d48', end: '#f59e0b' },
+  'Database': { start: '#0891b2', end: '#4338ca' },
+  'Cloud Computing': { start: '#0284c7', end: '#2dd4bf' },
+  'Cybersecurity': { start: '#dc2626', end: '#9333ea' }
 };
 
 let categoryRecords = [];
 let activeSearchQuery = '';
+let activeCategoryFilter = 'all';
 
 function sortDocsByOrder(docs) {
   return [...docs].sort((a, b) => {
@@ -29,6 +30,15 @@ function sortDocsByOrder(docs) {
 
 function normalizeText(value) {
   return String(value ?? '').toLowerCase().trim();
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function matchesCategorySearch(record, searchQuery) {
@@ -44,19 +54,120 @@ function matchesCategorySearch(record, searchQuery) {
   return haystack.includes(q);
 }
 
+function updateResultCount(shownCount, totalCount) {
+  const el = document.getElementById('resultCount');
+  if (!el) return;
+  if (!totalCount) {
+    el.textContent = '';
+    return;
+  }
+  const hasFilter = activeCategoryFilter !== 'all' || Boolean(activeSearchQuery);
+  if (hasFilter) {
+    el.textContent = `Showing ${shownCount} of ${totalCount} ${totalCount === 1 ? 'path' : 'paths'}`;
+  } else {
+    el.textContent = `${totalCount} ${totalCount === 1 ? 'learning path' : 'learning paths'}`;
+  }
+}
+
+function updateClearButtonVisibility() {
+  const clearBtn = document.getElementById('learningSearchClear');
+  if (!clearBtn) return;
+  clearBtn.hidden = !activeSearchQuery;
+}
+
+function resetFilters() {
+  activeSearchQuery = '';
+  activeCategoryFilter = 'all';
+  const searchInput = document.getElementById('learningSearchInput');
+  if (searchInput) searchInput.value = '';
+  updateClearButtonVisibility();
+  renderFilterChips();
+  renderCategories();
+}
+
+function renderFilterChips() {
+  const chipsContainer = document.getElementById('categoryFilterChips');
+  if (!chipsContainer) return;
+
+  chipsContainer.innerHTML = '';
+
+  const allChip = document.createElement('button');
+  allChip.type = 'button';
+  allChip.className = `lp-chip${activeCategoryFilter === 'all' ? ' active' : ''}`;
+  allChip.dataset.filter = 'all';
+  allChip.textContent = 'All Paths';
+  allChip.addEventListener('click', () => {
+    activeCategoryFilter = 'all';
+    renderFilterChips();
+    renderCategories();
+  });
+  chipsContainer.appendChild(allChip);
+
+  categoryRecords.forEach((record) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `lp-chip${activeCategoryFilter === record.id ? ' active' : ''}`;
+    chip.dataset.filter = record.id;
+    chip.textContent = record.name;
+    chip.addEventListener('click', () => {
+      activeCategoryFilter = activeCategoryFilter === record.id ? 'all' : record.id;
+      renderFilterChips();
+      renderCategories();
+    });
+    chipsContainer.appendChild(chip);
+  });
+}
+
+function renderEmptyState(grid, { title, message, showReset = false }) {
+  grid.innerHTML = `
+    <div class="lp-empty">
+      <div class="lp-empty-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </div>
+      <h3>${escapeHtml(title)}</h3>
+      <p>${escapeHtml(message)}</p>
+      ${showReset ? '<button type="button" class="lp-empty-btn" id="lpResetFilters">Reset filters</button>' : ''}
+    </div>
+  `;
+
+  if (showReset) {
+    const resetBtn = document.getElementById('lpResetFilters');
+    if (resetBtn) resetBtn.addEventListener('click', resetFilters);
+  }
+}
+
+function buildCourseTagsHtml(courseNames) {
+  if (!Array.isArray(courseNames) || !courseNames.length) return '';
+  const visible = courseNames.slice(0, 3);
+  const remaining = courseNames.length - visible.length;
+
+  const tags = visible
+    .map((name) => `<span class="lp-course-tag">${escapeHtml(name)}</span>`)
+    .join('');
+  const moreTag = remaining > 0
+    ? `<span class="lp-course-tag more">+${remaining} more</span>`
+    : '';
+
+  return `<div class="lp-course-tags">${tags}${moreTag}</div>`;
+}
+
 function renderCategories() {
   const grid = document.getElementById('categoriesGrid');
   if (!grid) return;
 
-  const filtered = categoryRecords.filter((record) => matchesCategorySearch(record, activeSearchQuery));
+  const filtered = categoryRecords.filter((record) => {
+    const matchesChip = activeCategoryFilter === 'all' || record.id === activeCategoryFilter;
+    return matchesChip && matchesCategorySearch(record, activeSearchQuery);
+  });
+
+  updateResultCount(filtered.length, categoryRecords.length);
+
   if (!filtered.length) {
-    grid.innerHTML = `
-      <div class="empty-state">
-        <div class="empty-state-icon">No results</div>
-        <h3>No matching category or course</h3>
-        <p>Try a different search keyword.</p>
-      </div>
-    `;
+    renderEmptyState(grid, {
+      title: 'No matching learning path',
+      message: 'Try a different keyword or reset your filters to view all paths.',
+      showReset: true
+    });
     return;
   }
 
@@ -64,15 +175,33 @@ function renderCategories() {
   filtered.forEach((record) => {
     const card = document.createElement('a');
     card.href = `courses.html?category=${encodeURIComponent(record.id)}`;
-    card.className = 'category-card';
+    card.className = 'category-card lp-cat-card';
     card.style.setProperty('--color-start', record.colors.start);
     card.style.setProperty('--color-end', record.colors.end);
+
+    const safeName = escapeHtml(record.name);
+    const safeDesc = escapeHtml(record.description || 'Structured chapters, visual guides, and hands-on practice.');
+    const safeIcon = escapeHtml(record.icon || record.name.charAt(0).toUpperCase() || 'C');
+    const courseLabel = `${record.coursesCount} ${record.coursesCount === 1 ? 'course' : 'courses'}`;
+
     card.innerHTML = `
-      <span class="category-icon">${record.icon || 'C'}</span>
-      <h3 class="category-name">${record.name}</h3>
-      <p class="category-description">${record.description || ''}</p>
-      <div class="category-meta">
-        <span>${record.coursesCount} courses</span>
+      <div class="lp-cat-top">
+        <span class="lp-cat-icon" aria-hidden="true">${safeIcon}</span>
+        <span class="lp-cat-arrow" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M7 17L17 7"/><path d="M7 7h10v10"/></svg>
+        </span>
+      </div>
+      <div class="lp-cat-body">
+        <h3 class="lp-cat-name">${safeName}</h3>
+        <p class="lp-cat-desc">${safeDesc}</p>
+      </div>
+      ${buildCourseTagsHtml(record.courseNames)}
+      <div class="lp-cat-foot">
+        <span class="lp-course-count">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          ${courseLabel}
+        </span>
+        <span class="lp-explore-label">Explore <span aria-hidden="true">&rarr;</span></span>
       </div>
     `;
     grid.appendChild(card);
@@ -82,6 +211,7 @@ function renderCategories() {
 function setupLearningSearch() {
   const searchForm = document.getElementById('learningSearchForm');
   const searchInput = document.getElementById('learningSearchInput');
+  const clearBtn = document.getElementById('learningSearchClear');
   if (!searchForm || !searchInput) return;
 
   searchForm.addEventListener('submit', (event) => {
@@ -93,8 +223,21 @@ function setupLearningSearch() {
 
   searchInput.addEventListener('input', () => {
     activeSearchQuery = searchInput.value.trim();
+    updateClearButtonVisibility();
     renderCategories();
   });
+
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      activeSearchQuery = '';
+      updateClearButtonVisibility();
+      renderCategories();
+      searchInput.focus();
+    });
+  }
+
+  updateClearButtonVisibility();
 }
 
 async function loadCategories() {
@@ -106,13 +249,11 @@ async function loadCategories() {
     const categoryDocs = sortDocsByOrder(snapshot.docs);
 
     if (!categoryDocs.length) {
-      grid.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-state-icon">Empty</div>
-          <h3>No categories available yet</h3>
-          <p>Check back soon for new learning content.</p>
-        </div>
-      `;
+      updateResultCount(0, 0);
+      renderEmptyState(grid, {
+        title: 'No learning paths available yet',
+        message: 'Check back soon for newly published categories and courses.'
+      });
       return;
     }
 
@@ -127,10 +268,10 @@ async function loadCategories() {
         order: Number(cat.order ?? index),
         name: cat.name || 'Untitled Category',
         description: cat.description || '',
-        icon: cat.icon || 'C',
+        icon: cat.icon || (cat.name ? String(cat.name).charAt(0).toUpperCase() : 'C'),
         coursesCount: coursesSnap.size,
         courseNames,
-        colors: categoryColors[cat.name] || { start: '#667eea', end: '#764ba2' }
+        colors: categoryColors[cat.name] || { start: '#2563eb', end: '#0d9488' }
       };
     }));
 
@@ -142,16 +283,15 @@ async function loadCategories() {
     if (totalCategoriesEl) totalCategoriesEl.textContent = String(categoryRecords.length);
     if (totalCoursesEl) totalCoursesEl.textContent = String(totalCourses);
 
+    renderFilterChips();
     renderCategories();
   } catch (error) {
     console.error('Error loading categories:', error);
-    grid.innerHTML = `
-      <div class="empty-state">
-        <div class="empty-state-icon">Error</div>
-        <h3>Error loading categories</h3>
-        <p>${error.message}</p>
-      </div>
-    `;
+    updateResultCount(0, 0);
+    renderEmptyState(grid, {
+      title: 'Could not load learning paths',
+      message: error?.message || 'Please check your connection and refresh the page.'
+    });
   }
 }
 
@@ -160,21 +300,21 @@ const closeDrawer = document.getElementById('closeDrawer');
 const drawer = document.getElementById('sideDrawer');
 const overlay = document.getElementById('drawerOverlay');
 
-if (openDrawer) {
+if (openDrawer && drawer && overlay) {
   openDrawer.addEventListener('click', () => {
     drawer.classList.add('open');
     overlay.classList.add('show');
   });
 }
 
-if (closeDrawer) {
+if (closeDrawer && drawer && overlay) {
   closeDrawer.addEventListener('click', () => {
     drawer.classList.remove('open');
     overlay.classList.remove('show');
   });
 }
 
-if (overlay) {
+if (overlay && drawer) {
   overlay.addEventListener('click', () => {
     drawer.classList.remove('open');
     overlay.classList.remove('show');
