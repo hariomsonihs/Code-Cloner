@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notifications — Code Cloner Admin</title>
+  <link rel="icon" type="image/png" href="code_cloner_logo.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png" />
+  <link rel="shortcut icon" href="favicon.ico" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="manifest" href="site.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="admin.css" />
+  <script src="/env-config.js"></script>
+  <style>
+    .notif-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.75rem;
+      margin-bottom: 1.2rem;
+    }
+    .notif-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.85fr);
+      gap: 1.1rem;
+      align-items: start;
+      margin-bottom: 1.2rem;
+    }
+    .audience-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.6rem;
+    }
+    .aud-option {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.75rem 0.9rem;
+      border-radius: 12px;
+      border: 1.5px solid var(--line2);
+      background: var(--surface2);
+      cursor: pointer;
+      transition: 0.18s ease;
+    }
+    .aud-option:hover {
+      border-color: var(--brand);
+      background: var(--bg2);
+    }
+    .aud-option.active {
+      border-color: var(--brand);
+      background: rgba(79, 110, 247, 0.09);
+      box-shadow: 0 0 0 3px rgba(79, 110, 247, 0.12);
+    }
+    .aud-option input { display: none; }
+    .aud-emoji {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: #fff;
+      border: 1px solid var(--line);
+      display: grid;
+      place-items: center;
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+    .aud-text strong { display: block; font-size: 0.88rem; color: var(--text); }
+    .aud-text small { display: block; font-size: 0.74rem; color: var(--muted); }
+
+    .user-picker-box {
+      display: none;
+      margin-top: 0.75rem;
+      padding: 0.85rem;
+      border-radius: 12px;
+      border: 1.5px dashed rgba(79, 110, 247, 0.35);
+      background: rgba(79, 110, 247, 0.04);
+    }
+    .user-picker-box.show { display: block; }
+    .selected-user-chip {
+      display: none;
+      align-items: center;
+      gap: 0.65rem;
+      margin-top: 0.6rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: 10px;
+      background: #fff;
+      border: 1px solid var(--line2);
+    }
+    .selected-user-chip.show { display: flex; }
+    .sel-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--brand), var(--brand2));
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.8rem;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .sel-info { flex: 1; min-width: 0; }
+    .sel-info strong { display: block; font-size: 0.84rem; }
+    .sel-info small { display: block; font-size: 0.72rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .user-dropdown {
+      max-height: 210px;
+      overflow-y: auto;
+      border: 1px solid var(--line2);
+      border-radius: 10px;
+      background: #fff;
+      margin-top: 0.45rem;
+      display: none;
+    }
+    .user-dropdown.show { display: block; }
+    .user-opt {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.55rem 0.75rem;
+      border-bottom: 1px solid var(--line);
+      cursor: pointer;
+      transition: 0.14s;
+    }
+    .user-opt:last-child { border-bottom: none; }
+    .user-opt:hover { background: var(--bg2); }
+    .user-opt strong { display: block; font-size: 0.83rem; }
+    .user-opt small { display: block; font-size: 0.72rem; color: var(--muted); }
+
+    .emoji-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-top: 0.45rem;
+    }
+    .emoji-chip {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--line2);
+      background: var(--surface2);
+      font-size: 1.08rem;
+      display: grid;
+      place-items: center;
+      transition: 0.14s;
+    }
+    .emoji-chip:hover {
+      border-color: var(--brand);
+      background: var(--bg2);
+      transform: translateY(-1px);
+    }
+    .emoji-chip.active {
+      border-color: var(--brand);
+      background: rgba(79, 110, 247, 0.14);
+    }
+
+    .link-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-top: 0.45rem;
+    }
+    .link-chip {
+      border: 1px solid var(--line2);
+      background: var(--surface2);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 0.22rem 0.62rem;
+      font-size: 0.74rem;
+      font-weight: 600;
+      transition: 0.14s;
+    }
+    .link-chip:hover {
+      border-color: var(--brand);
+      color: var(--brand);
+      background: rgba(79, 110, 247, 0.08);
+    }
+
+    .img-input-row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    .img-input-row .input { flex: 1; }
+    .img-preview-banner {
+      margin-top: 0.55rem;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--line2);
+      background: var(--surface2);
+      display: none;
+      position: relative;
+    }
+    .img-preview-banner.show { display: block; }
+    .img-preview-banner img {
+      width: 100%;
+      max-height: 180px;
+      object-fit: cover;
+      display: block;
+    }
+    .img-clear-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      border: none;
+      background: rgba(15, 23, 42, 0.72);
+      color: #fff;
+      font-size: 1rem;
+      display: grid;
+      place-items: center;
+    }
+
+    .priority-row {
+      display: flex;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+    .prio-pill {
+      flex: 1;
+      min-width: 90px;
+      text-align: center;
+      padding: 0.52rem 0.65rem;
+      border-radius: 10px;
+      border: 1.5px solid var(--line2);
+      background: var(--surface2);
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      transition: 0.15s;
+    }
+    .prio-pill.active[data-prio="normal"] {
+      border-color: var(--brand);
+      background: rgba(79, 110, 247, 0.1);
+      color: var(--brand);
+    }
+    .prio-pill.active[data-prio="high"] {
+      border-color: var(--orange);
+      background: rgba(245, 158, 11, 0.12);
+      color: #b45309;
+    }
+    .prio-pill.active[data-prio="urgent"] {
+      border-color: var(--red);
+      background: rgba(239, 68, 68, 0.11);
+      color: var(--red);
+    }
+
+    .field-hint {
+      display: block;
+      margin-top: 0.3rem;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    .char-count {
+      float: right;
+      font-weight: 500;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    /* Live Previews */
+    .preview-sticky {
+      position: sticky;
+      top: 76px;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .pv-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .android-shade-mock {
+      background: linear-gradient(160deg, #0f172a, #1e293b);
+      border-radius: 18px;
+      padding: 0.9rem;
+      color: #fff;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.28);
+    }
+    .android-notif-card {
+      background: rgba(255, 255, 255, 0.11);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      padding: 0.8rem 0.85rem;
+      backdrop-filter: blur(12px);
+    }
+    .an-head {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.72rem;
+      color: rgba(255, 255, 255, 0.76);
+      margin-bottom: 0.45rem;
+    }
+    .an-app-icon {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      object-fit: cover;
+    }
+    .an-title {
+      font-family: "Space Grotesk", sans-serif;
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: #fff;
+      line-height: 1.3;
+      margin-bottom: 0.22rem;
+    }
+    .an-body {
+      font-size: 0.8rem;
+      color: rgba(255, 255, 255, 0.82);
+      line-height: 1.4;
+      white-space: pre-line;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .an-pic {
+      width: 100%;
+      max-height: 145px;
+      object-fit: cover;
+      border-radius: 10px;
+      margin-top: 0.55rem;
+      display: none;
+    }
+    .an-pic.show { display: block; }
+    .an-action {
+      display: none;
+      margin-top: 0.6rem;
+      padding-top: 0.5rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #60a5fa;
+    }
+    .an-action.show { display: block; }
+
+    .inapp-mock-card {
+      display: flex;
+      gap: 0.75rem;
+      padding: 0.8rem;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(79, 110, 247, 0.08), rgba(124, 58, 237, 0.05));
+      border: 1px solid rgba(79, 110, 247, 0.28);
+      border-left: 4px solid var(--brand);
+    }
+    .inapp-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, var(--brand), var(--brand2));
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 1.25rem;
+      flex-shrink: 0;
+    }
+    .inapp-content { flex: 1; min-width: 0; }
+    .inapp-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.28rem;
+    }
+    .inapp-title {
+      font-family: "Space Grotesk", sans-serif;
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: var(--text);
+      margin-bottom: 0.2rem;
+    }
+    .inapp-msg {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .inapp-thumb {
+      width: 58px;
+      height: 58px;
+      border-radius: 10px;
+      object-fit: cover;
+      flex-shrink: 0;
+      display: none;
+    }
+    .inapp-thumb.show { display: block; }
+
+    .filter-tabs {
+      display: flex;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .hist-thumb {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--surface2);
+      border: 1px solid var(--line);
+      display: grid;
+      place-items: center;
+      font-size: 1.2rem;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .hist-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .hist-title-cell {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      min-width: 220px;
+    }
+    .hist-msg-snippet {
+      font-size: 0.75rem;
+      color: var(--muted);
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-top: 2px;
+    }
+    .note-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+      padding: 0.75rem 0.9rem;
+      border-radius: 12px;
+      background: rgba(79, 110, 247, 0.08);
+      border: 1px solid rgba(79, 110, 247, 0.22);
+      color: #1e3a8a;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      margin-bottom: 1rem;
+    }
+    .badge-red { background: rgba(239, 68, 68, 0.12); color: var(--red); }
+
+    @media (max-width: 980px) {
+      .notif-grid { grid-template-columns: 1fr; }
+      .preview-sticky { position: static; }
+      .notif-stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 560px) {
+      .audience-toggle { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body class="admin-root">
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <img src="code_cloner_logo.png" alt="Logo" class="brand-logo" />
+      <div class="logo-text"><strong>Code Cloner</strong><small>Admin</small></div>
+    </div>
+
+    <div class="sidebar-section">Navigation</div>
+    <a href="index.html" class="nav-item">
+      <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Dashboard
+    </a>
+
+    <div class="sidebar-section">Content</div>
+    <a href="articles.html" class="nav-item"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Articles</a>
+    <a href="snippets.html" class="nav-item"><svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>Snippets</a>
+    <a href="tips.html" class="nav-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>Tips & Tricks</a>
+    <a href="facts.html" class="nav-item"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>Facts</a>
+    <a href="projects.html" class="nav-item"><svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>Projects</a>
+    <a href="resources.html" class="nav-item"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Resources</a>
+
+    <div class="sidebar-section">Learning System</div>
+    <a href="learning-categories.html" class="nav-item"><svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>Categories</a>
+    <a href="learning-courses.html" class="nav-item"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>Courses</a>
+    <a href="learning-exercises.html" class="nav-item"><svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>Exercises</a>
+    <a href="learning-videos.html" class="nav-item"><svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>Videos</a>
+
+    <div class="sidebar-section">Users</div>
+    <a href="users.html" class="nav-item"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Users</a>
+    <a href="notifications.html" class="nav-item active"><svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>Notifications</a>
+
+    <div class="sidebar-section">Site</div>
+    <a href="../index.html" class="nav-item" target="_blank"><svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>View Site</a>
+
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-avatar" id="userAvatar">A</div>
+        <span class="user-email" id="userEmail"></span>
+        <button class="logout-btn" id="logoutBtn" title="Logout"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main-wrap">
+    <header class="topbar">
+      <button class="hamburger" id="hamburger"><svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+      <span class="topbar-title">🔔 Custom Notifications</span>
+      <div class="topbar-actions">
+        <a href="users.html" class="btn btn-soft btn-sm">👥 Users</a>
+      </div>
+    </header>
+
+    <div class="page-body">
+      <!-- Stats -->
+      <div class="notif-stats">
+        <div class="stat-card">
+          <div class="stat-icon" style="background:rgba(79,110,247,.12);color:var(--brand)"><svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></div>
+          <div class="stat-num" id="statTotal">0</div>
+          <div class="stat-label">Total Sent</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:rgba(124,58,237,.12);color:var(--brand2)"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
+          <div class="stat-num" id="statCustom">0</div>
+          <div class="stat-label">Custom</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:rgba(16,185,129,.12);color:var(--green)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div>
+          <div class="stat-num" id="statBroadcast">0</div>
+          <div class="stat-label">Broadcast</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:rgba(236,72,153,.12);color:var(--pink)"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+          <div class="stat-num" id="statIndividual">0</div>
+          <div class="stat-label">Individual</div>
+        </div>
+      </div>
+
+      <div class="note-banner">
+        <span style="font-size:1.1rem">💡</span>
+        <div>
+          <strong>How delivery works:</strong> Notifications save instantly to Firestore, show immediately inside the app &amp; website bell icon, and arrive in users' Android notification shade in the background even when the app is closed (via WorkManager polling + real-time listener when open, plus web push when subscribers are active). Tapping a custom notification opens its full readable view inside the app.
+        </div>
+      </div>
+
+      <!-- Composer + Live Preview -->
+      <div class="notif-grid">
+        <div class="card">
+          <div class="card-head">
+            <h2>Compose Notification</h2>
+            <button type="button" class="btn btn-soft btn-sm" id="resetFormBtn">↺ Clear</button>
+          </div>
+
+          <form id="notifForm">
+            <!-- Audience -->
+            <div class="field" style="margin-bottom:0.95rem">
+              <label>Target Audience *</label>
+              <div class="audience-toggle">
+                <label class="aud-option active" id="audAllLabel">
+                  <input type="radio" name="targetType" value="all" checked />
+                  <span class="aud-emoji">📢</span>
+                  <span class="aud-text">
+                    <strong>All Users</strong>
+                    <small>Broadcast to everyone</small>
+                  </span>
+                </label>
+                <label class="aud-option" id="audUserLabel">
+                  <input type="radio" name="targetType" value="user" />
+                  <span class="aud-emoji">👤</span>
+                  <span class="aud-text">
+                    <strong>Individual User</strong>
+                    <small>Send to one specific user</small>
+                  </span>
+                </label>
+              </div>
+
+              <div class="user-picker-box" id="userPickerBox">
+                <label style="font-size:0.75rem;margin-bottom:0.35rem;display:block">Search &amp; select user (from registered users)</label>
+                <input class="input" id="userSearchInput" type="text" placeholder="Search name, email, or UID..." autocomplete="off" />
+                <div class="user-dropdown" id="userDropdown"></div>
+
+                <div class="selected-user-chip" id="selectedUserChip">
+                  <div class="sel-avatar" id="selAvatar">?</div>
+                  <div class="sel-info">
+                    <strong id="selName">—</strong>
+                    <small id="selMeta">—</small>
+                  </div>
+                  <button type="button" class="btn btn-soft btn-sm" id="clearUserBtn">✕</button>
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;margin-top:0.65rem">
+                  <input class="input" id="targetUidInput" type="text" placeholder="User UID (auto-filled or paste)" />
+                  <input class="input" id="targetEmailInput" type="email" placeholder="User Email (optional)" />
+                </div>
+                <span class="field-hint">Only this signed-in user will see and receive the notification.</span>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <!-- Title -->
+              <div class="field full">
+                <label>Title * <span class="char-count" id="titleCount">0/120</span></label>
+                <input class="input" id="notifTitle" type="text" maxlength="120" placeholder="e.g., Big Update! New Kotlin Course is Live" required />
+              </div>
+
+              <!-- Category & Priority -->
+              <div class="field">
+                <label>Category / Badge</label>
+                <select class="select" id="notifCategory">
+                  <option value="Announcement">📢 Announcement</option>
+                  <option value="Update">🚀 App Update</option>
+                  <option value="Course">📚 Course</option>
+                  <option value="Tip">💡 Dev Tip</option>
+                  <option value="Project">🧩 Project</option>
+                  <option value="Offer">🎁 Special Offer</option>
+                  <option value="Event">📅 Event / Challenge</option>
+                  <option value="Maintenance">🛠️ Maintenance</option>
+                  <option value="Personal">💬 Personal Message</option>
+                  <option value="Custom">✨ Custom</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label>Priority</label>
+                <div class="priority-row">
+                  <button type="button" class="prio-pill active" data-prio="normal">Normal</button>
+                  <button type="button" class="prio-pill" data-prio="high">Important</button>
+                  <button type="button" class="prio-pill" data-prio="urgent">🚨 Urgent</button>
+                </div>
+              </div>
+
+              <!-- Icon / Emoji -->
+              <div class="field full">
+                <label>Icon / Emoji</label>
+                <input class="input" id="notifIcon" type="text" maxlength="8" placeholder="🚀 (or pick below)" value="📢" />
+                <div class="emoji-presets" id="emojiPresets">
+                  <button type="button" class="emoji-chip active" data-emoji="📢">📢</button>
+                  <button type="button" class="emoji-chip" data-emoji="🚀">🚀</button>
+                  <button type="button" class="emoji-chip" data-emoji="🎉">🎉</button>
+                  <button type="button" class="emoji-chip" data-emoji="🔥">🔥</button>
+                  <button type="button" class="emoji-chip" data-emoji="📚">📚</button>
+                  <button type="button" class="emoji-chip" data-emoji="💡">💡</button>
+                  <button type="button" class="emoji-chip" data-emoji="⚡">⚡</button>
+                  <button type="button" class="emoji-chip" data-emoji="🎁">🎁</button>
+                  <button type="button" class="emoji-chip" data-emoji="🏆">🏆</button>
+                  <button type="button" class="emoji-chip" data-emoji="🛠️">🛠️</button>
+                  <button type="button" class="emoji-chip" data-emoji="💬">💬</button>
+                  <button type="button" class="emoji-chip" data-emoji="🚨">🚨</button>
+                </div>
+              </div>
+
+              <!-- Full Message / Content -->
+              <div class="field full">
+                <label>Message / Full Content <span class="char-count" id="msgCount">0/3000</span></label>
+                <textarea class="textarea" id="notifMessage" rows="5" maxlength="3000" placeholder="Write the full notification message here. Users can tap the notification to open and read the complete message inside the app!"></textarea>
+                <span class="field-hint">Tip: You can write multi-line paragraphs, bullet points (• or -), or paste plain links.</span>
+              </div>
+
+              <!-- Banner Image -->
+              <div class="field full">
+                <label>Image URL (optional rich banner)</label>
+                <div class="img-input-row">
+                  <input class="input" id="notifImageUrl" type="url" placeholder="https://example.com/banner.jpg" />
+                  <button type="button" class="btn btn-soft btn-sm" id="pickImageBtn">🖼️ Library / Upload</button>
+                </div>
+                <div class="img-preview-banner" id="imgPreviewBanner">
+                  <img id="imgPreviewEl" alt="Notification banner preview" />
+                  <button type="button" class="img-clear-btn" id="clearImgBtn" title="Remove image">&times;</button>
+                </div>
+                <span class="field-hint">Shown as an expandable Big Picture in Android notifications and as a hero banner inside the app reader.</span>
+              </div>
+
+              <!-- Optional Link -->
+              <div class="field">
+                <label>Action Link URL (optional)</label>
+                <input class="input" id="notifUrl" type="text" placeholder="read.html?type=articles&id=... or https://..." />
+                <div class="link-presets" id="linkPresets">
+                  <button type="button" class="link-chip" data-url="learning.html" data-label="Explore Courses">Learning Hub</button>
+                  <button type="button" class="link-chip" data-url="articles.html" data-label="Read Articles">Articles</button>
+                  <button type="button" class="link-chip" data-url="projects.html" data-label="View Projects">Projects</button>
+                  <button type="button" class="link-chip" data-url="snippets.html" data-label="Open Snippets">Snippets</button>
+                  <button type="button" class="link-chip" data-url="tips.html" data-label="View Tips">Dev Tips</button>
+                  <button type="button" class="link-chip" data-url="https://github.com/hariomsonihs/Code-Cloner/releases/latest/download/code_cloner_v2.2.0.apk" data-label="Download Update">Latest APK</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Action Button Label</label>
+                <input class="input" id="notifLinkLabel" type="text" maxlength="32" placeholder="e.g., Open Now, Explore Course" />
+                <span class="field-hint">Appears as a button in the notification reader &amp; shade action.</span>
+              </div>
+
+              <!-- Sender Name -->
+              <div class="field full">
+                <label>Sender Label (optional)</label>
+                <input class="input" id="notifSender" type="text" maxlength="50" value="Code Cloner Team" placeholder="Code Cloner Team" />
+              </div>
+            </div>
+
+            <div class="action-row" style="margin-top:1.1rem">
+              <button type="submit" class="btn btn-primary" id="sendBtn">
+                <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                Send Notification
+              </button>
+              <span id="sendStatus" style="font-size:0.82rem;color:var(--muted);align-self:center"></span>
+            </div>
+          </form>
+        </div>
+
+        <!-- Live Preview Column -->
+        <div class="preview-sticky">
+          <div class="card">
+            <div class="pv-label">
+              <span>📱 Android Shade Preview</span>
+              <span class="badge badge-blue" id="pvAudienceBadge">All Users</span>
+            </div>
+            <div class="android-shade-mock">
+              <div class="android-notif-card">
+                <div class="an-head">
+                  <img src="code_cloner_logo.png" alt="" class="an-app-icon" />
+                  <span><strong>Code Cloner</strong> • <span id="pvShadeCat">Announcement</span> • now</span>
+                </div>
+                <div class="an-title" id="pvShadeTitle">📢 Your notification title</div>
+                <div class="an-body" id="pvShadeBody">Write a message to see how it appears in the status bar notification shade.</div>
+                <img class="an-pic" id="pvShadeImg" alt="" />
+                <div class="an-action" id="pvShadeAction">Open Now</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="pv-label">
+              <span>🔔 In-App Bell Card Preview</span>
+              <span class="badge badge-gray" id="pvPrioBadge" style="display:none"></span>
+            </div>
+            <div class="inapp-mock-card" id="pvInAppCard">
+              <div class="inapp-icon" id="pvInAppIcon">📢</div>
+              <div class="inapp-content">
+                <div class="inapp-meta">
+                  <span class="badge badge-blue" id="pvInAppCat">Announcement</span>
+                  <span class="badge badge-pink" id="pvInAppPersonal" style="display:none">For You</span>
+                  <span style="font-size:0.7rem;color:var(--muted)">Just now</span>
+                </div>
+                <div class="inapp-title" id="pvInAppTitle">Your notification title</div>
+                <div class="inapp-msg" id="pvInAppMsg">Message preview shows here — tap inside the app to read the complete notification.</div>
+              </div>
+              <img class="inapp-thumb" id="pvInAppThumb" alt="" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sent History -->
+      <div class="card">
+        <div class="card-head">
+          <h2>Sent History <span class="badge badge-blue" id="historyCount" style="margin-left:0.35rem">0</span></h2>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">
+            <div class="filter-tabs">
+              <button type="button" class="btn btn-primary btn-sm hist-filter active" data-filter="all">All</button>
+              <button type="button" class="btn btn-soft btn-sm hist-filter" data-filter="custom">Custom</button>
+              <button type="button" class="btn btn-soft btn-sm hist-filter" data-filter="broadcast">Broadcast</button>
+              <button type="button" class="btn btn-soft btn-sm hist-filter" data-filter="individual">Individual</button>
+              <button type="button" class="btn btn-soft btn-sm hist-filter" data-filter="auto">Auto</button>
+            </div>
+            <input class="input" id="histSearch" placeholder="Search history..." style="max-width:210px;padding:0.42rem 0.7rem;font-size:0.84rem" />
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Notification</th>
+                <th>Target</th>
+                <th>Category</th>
+                <th>Sent</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--muted)">Loading notifications...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail Preview Modal -->
+  <div class="modal" id="detailModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="dmTitle">Notification Details</h2>
+        <button type="button" class="modal-close" id="closeDetailModal">&times;</button>
+      </div>
+      <div id="dmBody"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-soft" id="dmReuseBtn">↻ Reuse in Composer</button>
+        <button type="button" class="btn btn-primary" id="dmCloseBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="notifications.js"></script>
+</body>
+</html>
