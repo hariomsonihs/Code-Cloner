@@ -110,6 +110,18 @@ service cloud.firestore {
       allow read: if true;
       allow write, delete: if isAdmin();
     }
+
+    // ── Daily Coding Challenges (public read, admin write) ──
+    match /daily_challenges/{challengeId} {
+      allow read: if true;
+      allow write, delete: if isAdmin();
+    }
+
+    // ── Legacy Tech Tips collection (kept for backward compatibility) ──
+    match /tech_tips/{document} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
     
     // ── FCM Tokens for push notifications ──
     match /fcm_tokens/{token} {

@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Daily Dev Challenges — Code Cloner Admin</title>
+  <link rel="icon" type="image/png" href="code_cloner_logo.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png" />
+  <link rel="shortcut icon" href="favicon.ico" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="manifest" href="site.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="admin.css"/>
+  <script src="/env-config.js"></script>
+  <style>
+    .live-banner {
+      background: linear-gradient(135deg, rgba(79,110,247,.12), rgba(124,58,237,.12));
+      border: 1px solid rgba(79,110,247,.32);
+      border-radius: 16px;
+      padding: 1.15rem 1.25rem;
+      margin-bottom: 1.2rem;
+    }
+    .live-code {
+      background: #0f172a;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: .75rem .9rem;
+      font-family: "Roboto Mono", monospace;
+      font-size: .82rem;
+      overflow-x: auto;
+      white-space: pre;
+      margin: .6rem 0;
+    }
+    .challenge-item {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 1rem;
+      margin-bottom: .7rem;
+      transition: .15s;
+    }
+    .challenge-item.is-pinned {
+      border-color: rgba(245, 158, 11, .55);
+      background: rgba(245, 158, 11, .05);
+    }
+    .challenge-item.is-paused {
+      opacity: .62;
+    }
+    .ch-head {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: .45rem;
+      margin-bottom: .45rem;
+    }
+    .ch-q {
+      font-weight: 700;
+      font-size: .95rem;
+      color: var(--text);
+      margin-bottom: .35rem;
+    }
+    .ch-opts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: .4rem;
+      margin: .5rem 0;
+    }
+    .ch-opt {
+      font-family: "Roboto Mono", monospace;
+      font-size: .78rem;
+      padding: .35rem .6rem;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: rgba(97,126,177,.06);
+      color: var(--text);
+    }
+    .ch-opt.correct {
+      background: rgba(16,185,129,.12);
+      border-color: rgba(16,185,129,.45);
+      color: #047857;
+      font-weight: 700;
+    }
+    .ch-actions {
+      display: flex;
+      gap: .4rem;
+      flex-wrap: wrap;
+      margin-top: .65rem;
+      align-items: center;
+    }
+    .opts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .7rem;
+    }
+    @media (max-width: 680px) {
+      .opts-grid { grid-template-columns: 1fr; }
+    }
+    .filter-pills {
+      display: flex;
+      gap: .45rem;
+      flex-wrap: wrap;
+      margin-bottom: .9rem;
+    }
+    .summary-row {
+      display: flex;
+      gap: .65rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.1rem;
+    }
+    .stat-pill {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: .55rem .95rem;
+      min-width: 110px;
+    }
+    .stat-pill .num {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--brand);
+      line-height: 1.1;
+    }
+    .stat-pill .lbl {
+      font-size: .73rem;
+      color: var(--muted);
+    }
+    .check-row {
+      display: flex;
+      gap: 1.2rem;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: .35rem;
+    }
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: .45rem;
+      font-size: .88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .badge-amber {
+      background: rgba(245,158,11,.15);
+      color: #b45309;
+    }
+    .badge-teal {
+      background: rgba(16,185,129,.15);
+      color: #047857;
+    }
+  </style>
+</head>
+<body class="admin-root">
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <img src="code_cloner_logo.png" alt="Logo" class="brand-logo"/>
+    <div class="logo-text"><strong>Code Cloner</strong><small>Admin</small></div>
+  </div>
+  <div class="sidebar-section">Navigation</div>
+  <a href="index.html" class="nav-item"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Dashboard</a>
+  <div class="sidebar-section">Content</div>
+  <a href="articles.html" class="nav-item"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Articles</a>
+  <a href="snippets.html" class="nav-item"><svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>Snippets</a>
+  <a href="tips.html" class="nav-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>Tips &amp; Tricks</a>
+  <a href="facts.html" class="nav-item"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>Facts</a>
+  <a href="projects.html" class="nav-item"><svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>Projects</a>
+  <a href="resources.html" class="nav-item"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Resources</a>
+  <div class="sidebar-section">Engagement</div>
+  <a href="daily-challenges.html" class="nav-item active"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Daily Challenges</a>
+  <a href="engagement.html" class="nav-item"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Comments &amp; Reactions</a>
+  <div class="sidebar-section">Users</div>
+  <a href="users.html" class="nav-item"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Users</a>
+  <a href="notifications.html" class="nav-item"><svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>Notifications</a>
+  <div class="sidebar-section">Site</div>
+  <a href="../index.html" class="nav-item" target="_blank"><svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>View Site</a>
+  <div class="sidebar-footer">
+    <div class="user-chip">
+      <div class="user-avatar" id="userAvatar">A</div>
+      <span class="user-email" id="userEmail"></span>
+      <button class="logout-btn" id="logoutBtn" title="Logout"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
+    </div>
+  </div>
+</aside>
+
+<div class="main-wrap">
+  <header class="topbar">
+    <button class="hamburger" id="hamburger"><svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+    <span class="topbar-title">⚡ Daily Dev Challenges</span>
+    <div class="topbar-actions" style="display:flex;gap:.5rem">
+      <button class="btn btn-soft btn-sm" id="toggleBulkBtn">📦 Bulk Import</button>
+      <button class="btn btn-primary btn-sm" id="showFormBtn">+ New Challenge</button>
+    </div>
+  </header>
+
+  <div class="page-body">
+    <!-- Summary -->
+    <div class="summary-row">
+      <div class="stat-pill"><div class="num" id="statTotal">0</div><div class="lbl">Total Saved</div></div>
+      <div class="stat-pill"><div class="num" id="statActive" style="color:#059669">0</div><div class="lbl">Active Rotation</div></div>
+      <div class="stat-pill"><div class="num" id="statScheduled" style="color:#7c3aed">0</div><div class="lbl">Scheduled Dates</div></div>
+      <div class="stat-pill"><div class="num" id="statPinned" style="color:#d97706">0</div><div class="lbl">Pinned Override</div></div>
+    </div>
+
+    <!-- Live Today Preview -->
+    <div class="live-banner" id="todayPreview">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem">
+        <strong style="font-size:.92rem">📅 Live in App Today (<span id="todayDateLbl">—</span>)</strong>
+        <span class="badge badge-blue" id="todayModeBadge">Loading...</span>
+      </div>
+      <div id="todayPreviewBody" style="margin-top:.55rem;font-size:.88rem;color:var(--muted)">Loading challenges...</div>
+    </div>
+
+    <!-- Add / Edit Form -->
+    <div class="card" id="formCard" style="display:none;margin-bottom:1.2rem">
+      <div class="card-head">
+        <h2 id="formTitle">New Daily Challenge</h2>
+        <button class="btn btn-soft btn-sm" id="cancelFormBtn">Cancel</button>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Language / Topic *</label>
+          <select class="select" id="f-language">
+            <option>JavaScript</option>
+            <option>Kotlin</option>
+            <option>Python</option>
+            <option>Java</option>
+            <option>CSS</option>
+            <option>HTML</option>
+            <option>SQL</option>
+            <option>Git</option>
+            <option>DSA</option>
+            <option>Web</option>
+            <option>React</option>
+            <option>Android</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Schedule Date <span style="font-weight:400;color:var(--muted)">(optional — manual date)</span></label>
+          <input class="input" type="date" id="f-scheduledDate"/>
+        </div>
+        <div class="field full">
+          <label>Question *</label>
+          <input class="input" id="f-question" placeholder="e.g. What will this JavaScript snippet log to the console?"/>
+        </div>
+        <div class="field full">
+          <label>Code Snippet <span style="font-weight:400;color:var(--muted)">(optional, monospace)</span></label>
+          <textarea class="textarea" id="f-codeSnippet" rows="4" style="font-family:'Roboto Mono',monospace;font-size:.84rem" placeholder="console.log(typeof null);"></textarea>
+        </div>
+        <div class="field full">
+          <label>Answer Options (4 options) *</label>
+          <div class="opts-grid">
+            <input class="input" id="f-opt0" placeholder="Option A"/>
+            <input class="input" id="f-opt1" placeholder="Option B"/>
+            <input class="input" id="f-opt2" placeholder="Option C"/>
+            <input class="input" id="f-opt3" placeholder="Option D"/>
+          </div>
+        </div>
+        <div class="field">
+          <label>Correct Option *</label>
+          <select class="select" id="f-correctIndex">
+            <option value="0">Option A</option>
+            <option value="1">Option B</option>
+            <option value="2">Option C</option>
+            <option value="3">Option D</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Rotation Order</label>
+          <input class="input" type="number" id="f-order" min="0" value="1"/>
+        </div>
+        <div class="field full">
+          <label>Explanation (shown after user attempts) *</label>
+          <textarea class="textarea" id="f-explanation" rows="2" placeholder="Why is this option correct?"></textarea>
+        </div>
+        <div class="field full">
+          <div class="check-row">
+            <label class="check-label"><input type="checkbox" id="f-active" checked/> Active in auto daily rotation</label>
+            <label class="check-label"><input type="checkbox" id="f-pinned"/> Pin as Today's manual override</label>
+          </div>
+        </div>
+      </div>
+      <div class="action-row">
+        <button class="btn btn-primary" id="saveBtn">💾 Save Challenge</button>
+        <button class="btn btn-soft" id="clearBtn">Clear</button>
+      </div>
+    </div>
+
+    <!-- Bulk JSON Import -->
+    <div class="card" id="bulkCard" style="display:none;margin-bottom:1.2rem">
+      <div class="card-head">
+        <h2>📦 Bulk Queue Import (JSON)</h2>
+        <div style="display:flex;gap:.4rem">
+          <button class="btn btn-soft btn-sm" id="loadSampleBtn">Load 5 Samples</button>
+          <button class="btn btn-soft btn-sm" id="closeBulkBtn">Close</button>
+        </div>
+      </div>
+      <p style="font-size:.84rem;color:var(--muted);margin-bottom:.65rem">
+        Ek baar me jitne chahte ho utne challenges JSON array me paste karo — sab queue me save ho jayenge aur app me <strong>roz ek-ek karke apne aap rotate</strong> honge!
+      </p>
+      <textarea class="textarea" id="bulkJson" rows="9" style="font-family:'Roboto Mono',monospace;font-size:.8rem" placeholder='[
+  {
+    "language": "JavaScript",
+    "question": "What does [] + [] return?",
+    "codeSnippet": "console.log([] + []);",
+    "options": ["[]", "\"\"", "0", "undefined"],
+    "correctIndex": 1,
+    "explanation": "Both arrays convert to empty strings, so the result is \"\"."
+  }
+]'></textarea>
+      <div class="action-row">
+        <button class="btn btn-primary" id="bulkImportBtn">⬆ Import All to Firestore</button>
+      </div>
+    </div>
+
+    <!-- Queue List -->
+    <div class="card">
+      <div class="card-head">
+        <h2>Challenge Queue &amp; Bank</h2>
+        <span class="badge badge-blue" id="queueCount">0 items</span>
+      </div>
+      <div style="font-size:.82rem;color:var(--muted);margin-bottom:.8rem">
+        <strong>Priority order:</strong> 1) Pinned Challenge → 2) Scheduled Date matching today → 3) Auto-rotation through Active queue (1 per day). Agar queue khali hai to app built-in fallback bank dikhata hai.
+      </div>
+      <div class="filter-pills">
+        <button class="btn btn-primary btn-sm filter-btn" data-filter="all">All</button>
+        <button class="btn btn-soft btn-sm filter-btn" data-filter="active">Active</button>
+        <button class="btn btn-soft btn-sm filter-btn" data-filter="pinned">Pinned</button>
+        <button class="btn btn-soft btn-sm filter-btn" data-filter="scheduled">Scheduled</button>
+        <button class="btn btn-soft btn-sm filter-btn" data-filter="paused">Paused</button>
+      </div>
+      <div id="challengeList"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import {
+  collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, serverTimestamp, writeBatch, getDoc
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { db, auth, requireAuth, toast, initSidebar, setActiveNav, esc } from "./shared.js";
+
+initSidebar();
+setActiveNav();
+
+const colRef = collection(db, "daily_challenges");
+let allItems = [];
+let editingId = null;
+let currentFilter = "all";
+
+function localTodayStr() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function epochDayLocal() {
+  const d = new Date();
+  const utc = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.floor(utc / 86400000);
+}
+
+function resolveTodayChallenge(list) {
+  const today = localTodayStr();
+  const pinned = list.find(c => c.pinned === true);
+  if (pinned) return { item: pinned, mode: "PINNED OVERRIDE", badge: "badge-amber" };
+
+  const scheduled = list.find(c => c.active !== false && c.scheduledDate === today);
+  if (scheduled) return { item: scheduled, mode: "SCHEDULED TODAY", badge: "badge-teal" };
+
+  const queue = list.filter(c => c.active !== false);
+  if (queue.length > 0) {
+    const idx = Math.abs(epochDayLocal()) % queue.length;
+    return { item: queue[idx], mode: `AUTO-ROTATION (${idx + 1}/${queue.length})`, badge: "badge-blue" };
+  }
+  return { item: null, mode: "FALLBACK BANK", badge: "badge-gray" };
+}
+
+function sortItems(list) {
+  return [...list].sort((a, b) => {
+    const oa = Number(a.order ?? 9999);
+    const ob = Number(b.order ?? 9999);
+    if (oa !== ob) return oa - ob;
+    const ta = a.createdAt?.toMillis?.() ?? 0;
+    const tb = b.createdAt?.toMillis?.() ?? 0;
+    return ta - tb;
+  });
+}
+
+function renderStatsAndToday() {
+  document.getElementById("todayDateLbl").textContent = localTodayStr();
+  const activeCount = allItems.filter(c => c.active !== false).length;
+  const scheduledCount = allItems.filter(c => (c.scheduledDate || "").trim() !== "").length;
+  const pinnedCount = allItems.filter(c => c.pinned === true).length;
+
+  document.getElementById("statTotal").textContent = allItems.length;
+  document.getElementById("statActive").textContent = activeCount;
+  document.getElementById("statScheduled").textContent = scheduledCount;
+  document.getElementById("statPinned").textContent = pinnedCount;
+
+  const { item, mode, badge } = resolveTodayChallenge(allItems);
+  const modeEl = document.getElementById("todayModeBadge");
+  modeEl.textContent = mode;
+  modeEl.className = `badge ${badge}`;
+
+  const bodyEl = document.getElementById("todayPreviewBody");
+  if (!item) {
+    bodyEl.innerHTML = `No active Firestore challenges yet — Android app abhi built-in <strong>DailyChallengeBank</strong> (20 challenges) dikha raha hai. Upar <strong>+ New Challenge</strong> ya <strong>Bulk Import</strong> se add karo!`;
+    return;
+  }
+  const letters = ["A", "B", "C", "D"];
+  const ans = item.options?.[item.correctIndex] ?? "";
+  bodyEl.innerHTML = `
+    <div style="display:flex;gap:.45rem;align-items:center;margin-bottom:.35rem">
+      <span class="badge badge-purple">${esc(item.language || "Code")}</span>
+      <span style="font-weight:700;color:var(--text)">${esc(item.question)}</span>
+    </div>
+    ${item.codeSnippet ? `<div class="live-code">${esc(item.codeSnippet)}</div>` : ""}
+    <div style="font-size:.82rem;color:var(--text);margin-top:.35rem">
+      ✅ Correct: <strong>${letters[item.correctIndex] || "A"} — ${esc(ans)}</strong>
+      <span style="color:var(--muted);margin-left:.6rem">${esc(item.explanation)}</span>
+    </div>
+  `;
+}
+
+function renderList() {
+  const wrap = document.getElementById("challengeList");
+  const filtered = allItems.filter(c => {
+    if (currentFilter === "active") return c.active !== false;
+    if (currentFilter === "paused") return c.active === false;
+    if (currentFilter === "pinned") return c.pinned === true;
+    if (currentFilter === "scheduled") return (c.scheduledDate || "").trim() !== "";
+    return true;
+  });
+
+  document.getElementById("queueCount").textContent = `${filtered.length} shown`;
+
+  if (!filtered.length) {
+    wrap.innerHTML = `<div style="text-align:center;padding:2rem 1rem;color:var(--muted);font-size:.9rem">Koi challenge nahi mila is filter me. Upar <strong>+ New Challenge</strong> ya <strong>Bulk Import</strong> try karo.</div>`;
+    return;
+  }
+
+  const letters = ["A", "B", "C", "D"];
+  const today = localTodayStr();
+  const activeQueue = allItems.filter(c => c.active !== false);
+  const todayEpoch = epochDayLocal();
+
+  wrap.innerHTML = filtered.map((c) => {
+    const qIdx = activeQueue.findIndex(x => x.id === c.id);
+    const rotLabel = (c.active !== false && activeQueue.length > 0 && qIdx >= 0)
+      ? ((Math.abs(todayEpoch) % activeQueue.length === qIdx) ? "Today in rotation" : `Slot #${qIdx + 1}`)
+      : "Paused";
+
+    return `
+      <div class="challenge-item ${c.pinned ? "is-pinned" : ""} ${c.active === false ? "is-paused" : ""}">
+        <div class="ch-head">
+          <span class="badge badge-purple">${esc(c.language || "Code")}</span>
+          <span class="badge badge-gray">#${Number(c.order ?? 0)}</span>
+          ${c.pinned ? `<span class="badge badge-amber">📌 Pinned Live</span>` : ""}
+          ${c.scheduledDate ? `<span class="badge badge-teal">📅 ${esc(c.scheduledDate)}${c.scheduledDate === today ? " (Today)" : ""}</span>` : ""}
+          <span class="badge ${c.active === false ? "badge-gray" : "badge-blue"}">${rotLabel}</span>
+        </div>
+        <div class="ch-q">${esc(c.question)}</div>
+        ${c.codeSnippet ? `<div class="live-code">${esc(c.codeSnippet)}</div>` : ""}
+        <div class="ch-opts">
+          ${(c.options || []).map((opt, idx) => `
+            <div class="ch-opt ${idx === c.correctIndex ? "correct" : ""}">
+              ${letters[idx] || idx}: ${esc(opt)} ${idx === c.correctIndex ? "✓" : ""}
+            </div>
+          `).join("")}
+        </div>
+        ${c.explanation ? `<div style="font-size:.8rem;color:var(--muted);margin-top:.35rem">💡 ${esc(c.explanation)}</div>` : ""}
+        <div class="ch-actions">
+          <button class="btn btn-sm ${c.pinned ? "btn-soft" : "btn-primary"}" data-action="pin" data-id="${c.id}">
+            ${c.pinned ? "Unpin" : "📌 Set Live Today"}
+          </button>
+          <button class="btn btn-soft btn-sm" data-action="toggle" data-id="${c.id}">
+            ${c.active === false ? "Activate" : "Pause"}
+          </button>
+          <button class="btn btn-soft btn-sm" data-action="up" data-id="${c.id}" title="Move earlier">↑</button>
+          <button class="btn btn-soft btn-sm" data-action="down" data-id="${c.id}" title="Move later">↓</button>
+          <button class="btn btn-soft btn-sm" data-action="edit" data-id="${c.id}">Edit</button>
+          <button class="btn btn-soft btn-sm" style="color:var(--red)" data-action="del" data-id="${c.id}">Delete</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  wrap.querySelectorAll("button[data-action]").forEach(btn => {
+    btn.addEventListener("click", () => handleAction(btn.dataset.action, btn.dataset.id));
+  });
+}
+
+function resetForm() {
+  editingId = null;
+  document.getElementById("formTitle").textContent = "New Daily Challenge";
+  document.getElementById("f-language").value = "JavaScript";
+  document.getElementById("f-scheduledDate").value = "";
+  document.getElementById("f-question").value = "";
+  document.getElementById("f-codeSnippet").value = "";
+  document.getElementById("f-opt0").value = "";
+  document.getElementById("f-opt1").value = "";
+  document.getElementById("f-opt2").value = "";
+  document.getElementById("f-opt3").value = "";
+  document.getElementById("f-correctIndex").value = "0";
+  document.getElementById("f-order").value = String(allItems.length + 1);
+  document.getElementById("f-explanation").value = "";
+  document.getElementById("f-active").checked = true;
+  document.getElementById("f-pinned").checked = false;
+}
+
+function openEdit(item) {
+  editingId = item.id;
+  document.getElementById("formTitle").textContent = "Edit Daily Challenge";
+  document.getElementById("f-language").value = item.language || "JavaScript";
+  document.getElementById("f-scheduledDate").value = item.scheduledDate || "";
+  document.getElementById("f-question").value = item.question || "";
+  document.getElementById("f-codeSnippet").value = item.codeSnippet || "";
+  for (let i = 0; i < 4; i++) {
+    document.getElementById(`f-opt${i}`).value = item.options?.[i] || "";
+  }
+  document.getElementById("f-correctIndex").value = String(item.correctIndex ?? 0);
+  document.getElementById("f-order").value = String(item.order ?? 1);
+  document.getElementById("f-explanation").value = item.explanation || "";
+  document.getElementById("f-active").checked = item.active !== false;
+  document.getElementById("f-pinned").checked = item.pinned === true;
+  document.getElementById("formCard").style.display = "block";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function unpinOthers(keepId = null) {
+  const batch = writeBatch(db);
+  let touched = false;
+  allItems.forEach(c => {
+    if (c.pinned && c.id !== keepId) {
+      batch.update(doc(db, "daily_challenges", c.id), { pinned: false });
+      touched = true;
+    }
+  });
+  if (touched) await batch.commit();
+}
+
+async function handleAction(action, id) {
+  const item = allItems.find(c => c.id === id);
+  if (!item) return;
+
+  try {
+    if (action === "edit") {
+      openEdit(item);
+    } else if (action === "pin") {
+      const nextPin = !item.pinned;
+      if (nextPin) await unpinOthers(id);
+      await updateDoc(doc(db, "daily_challenges", id), { pinned: nextPin });
+      toast(nextPin ? "Pinned as today's challenge!" : "Unpinned — back to auto rotation.");
+    } else if (action === "toggle") {
+      await updateDoc(doc(db, "daily_challenges", id), { active: item.active === false });
+      toast(item.active === false ? "Challenge activated!" : "Challenge paused.");
+    } else if (action === "up" || action === "down") {
+      const idx = allItems.findIndex(c => c.id === id);
+      const swapIdx = action === "up" ? idx - 1 : idx + 1;
+      if (swapIdx < 0 || swapIdx >= allItems.length) return;
+      const other = allItems[swapIdx];
+      const batch = writeBatch(db);
+      batch.update(doc(db, "daily_challenges", item.id), { order: swapIdx + 1 });
+      batch.update(doc(db, "daily_challenges", other.id), { order: idx + 1 });
+      await batch.commit();
+      toast("Order updated.");
+    } else if (action === "del") {
+      if (!confirm("Delete this challenge permanently?")) return;
+      await deleteDoc(doc(db, "daily_challenges", id));
+      toast("Challenge deleted.");
+    }
+  } catch (err) {
+    console.error(err);
+    toast("Action failed: " + err.message, "error");
+  }
+}
+
+document.getElementById("showFormBtn").addEventListener("click", () => {
+  resetForm();
+  document.getElementById("formCard").style.display = "block";
+});
+document.getElementById("cancelFormBtn").addEventListener("click", () => {
+  document.getElementById("formCard").style.display = "none";
+  resetForm();
+});
+document.getElementById("clearBtn").addEventListener("click", resetForm);
+
+document.getElementById("toggleBulkBtn").addEventListener("click", () => {
+  const el = document.getElementById("bulkCard");
+  el.style.display = el.style.display === "none" ? "block" : "none";
+});
+document.getElementById("closeBulkBtn").addEventListener("click", () => {
+  document.getElementById("bulkCard").style.display = "none";
+});
+
+document.getElementById("loadSampleBtn").addEventListener("click", () => {
+  const samples = [
+    {
+      language: "JavaScript",
+      question: "What will this expression log?",
+      codeSnippet: "console.log(0.1 + 0.2 === 0.3);",
+      options: ["true", "false", "NaN", "TypeError"],
+      correctIndex: 1,
+      explanation: "IEEE-754 floating-point math produces 0.30000000000000004, so strict equality returns false."
+    },
+    {
+      language: "Python",
+      question: "What is the output of slicing with step -1?",
+      codeSnippet: "s = 'CodeCloner'\nprint(s[::-1][:4])",
+      options: ["Code", "reno", "oner", "renol"],
+      correctIndex: 1,
+      explanation: "s[::-1] reverses the string to 'renolCedoC', and [:4] takes the first 4 characters: 'reno'."
+    },
+    {
+      language: "Kotlin",
+      question: "Which scope function returns the object itself after configuration?",
+      codeSnippet: "val list = mutableListOf<Int>().___ {\n    add(1)\n    add(2)\n}",
+      options: ["let", "apply", "run", "with"],
+      correctIndex: 1,
+      explanation: "apply uses 'this' as the receiver and always returns the receiver object itself."
+    },
+    {
+      language: "CSS",
+      question: "Which CSS property creates space INSIDE an element's border?",
+      codeSnippet: ".card { /* inner spacing */ }",
+      options: ["margin", "gap", "padding", "outline-offset"],
+      correctIndex: 2,
+      explanation: "padding controls inner spacing between the content and border, while margin is outer spacing."
+    },
+    {
+      language: "SQL",
+      question: "Which clause filters grouped rows AFTER aggregation?",
+      codeSnippet: "SELECT dept, COUNT(*) FROM emp\nGROUP BY dept ___ COUNT(*) > 5;",
+      options: ["WHERE", "HAVING", "FILTER BY", "ORDER BY"],
+      correctIndex: 1,
+      explanation: "WHERE filters individual rows before grouping; HAVING filters groups after GROUP BY."
+    }
+  ];
+  document.getElementById("bulkJson").value = JSON.stringify(samples, null, 2);
+});
+
+document.getElementById("saveBtn").addEventListener("click", async () => {
+  const question = document.getElementById("f-question").value.trim();
+  const options = [0, 1, 2, 3].map(i => document.getElementById(`f-opt${i}`).value.trim());
+  const explanation = document.getElementById("f-explanation").value.trim();
+
+  if (!question || options.some(o => !o) || !explanation) {
+    toast("Please fill Question, all 4 options, and Explanation.", "error");
+    return;
+  }
+
+  const pinned = document.getElementById("f-pinned").checked;
+  const payload = {
+    language: document.getElementById("f-language").value,
+    scheduledDate: document.getElementById("f-scheduledDate").value.trim(),
+    question,
+    codeSnippet: document.getElementById("f-codeSnippet").value.trimEnd(),
+    options,
+    correctIndex: Number(document.getElementById("f-correctIndex").value),
+    order: Number(document.getElementById("f-order").value || allItems.length + 1),
+    explanation,
+    active: document.getElementById("f-active").checked,
+    pinned
+  };
+
+  try {
+    if (pinned) await unpinOthers(editingId);
+    if (editingId) {
+      await updateDoc(doc(db, "daily_challenges", editingId), payload);
+      toast("Challenge updated!");
+    } else {
+      await addDoc(colRef, { ...payload, createdAt: serverTimestamp() });
+      toast("Challenge added to queue!");
+    }
+    document.getElementById("formCard").style.display = "none";
+    resetForm();
+  } catch (err) {
+    console.error(err);
+    toast("Save failed: " + err.message, "error");
+  }
+});
+
+document.getElementById("bulkImportBtn").addEventListener("click", async () => {
+  const raw = document.getElementById("bulkJson").value.trim();
+  if (!raw) { toast("Paste a JSON array first.", "error"); return; }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) throw new Error("Must be a non-empty JSON array.");
+  } catch (err) {
+    toast("Invalid JSON: " + err.message, "error");
+    return;
+  }
+
+  try {
+    const batch = writeBatch(db);
+    let baseOrder = allItems.length;
+    let added = 0;
+
+    parsed.forEach(item => {
+      if (!item.question || !Array.isArray(item.options) || item.options.length < 2) return;
+      baseOrder += 1;
+      const newRef = doc(colRef);
+      batch.set(newRef, {
+        language: String(item.language || "Code"),
+        scheduledDate: String(item.scheduledDate || ""),
+        question: String(item.question).trim(),
+        codeSnippet: String(item.codeSnippet || ""),
+        options: item.options.slice(0, 4).map(String),
+        correctIndex: Math.min(Math.max(Number(item.correctIndex || 0), 0), Math.min(item.options.length, 4) - 1),
+        explanation: String(item.explanation || "").trim(),
+        order: Number(item.order ?? baseOrder),
+        active: item.active !== false,
+        pinned: item.pinned === true,
+        createdAt: serverTimestamp()
+      });
+      added += 1;
+    });
+
+    if (added === 0) { toast("No valid challenges found in JSON.", "error"); return; }
+    await batch.commit();
+    document.getElementById("bulkJson").value = "";
+    document.getElementById("bulkCard").style.display = "none";
+    toast(`Imported ${added} challenges to queue!`);
+  } catch (err) {
+    console.error(err);
+    toast("Import failed: " + err.message, "error");
+  }
+});
+
+document.querySelectorAll(".filter-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    currentFilter = btn.dataset.filter;
+    document.querySelectorAll(".filter-btn").forEach(b => {
+      b.className = b === btn ? "btn btn-primary btn-sm filter-btn" : "btn btn-soft btn-sm filter-btn";
+    });
+    renderList();
+  });
+});
+
+requireAuth(async (user) => {
+  try {
+    const uDoc = await getDoc(doc(db, "users", user.uid));
+    if (!uDoc.exists() || uDoc.data().isAdmin !== true) {
+      toast("Admin access required.", "error");
+      window.location.href = "index.html";
+      return;
+    }
+  } catch (e) {
+    console.warn("Admin check skipped/failed:", e);
+  }
+
+  onSnapshot(colRef, (snap) => {
+    allItems = sortItems(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    renderStatsAndToday();
+    renderList();
+  }, (err) => {
+    console.error(err);
+    toast("Failed to load challenges: " + err.message, "error");
+  });
+});
+</script>
+</body>
+</html>

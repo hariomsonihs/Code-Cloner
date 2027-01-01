@@ -315,6 +315,22 @@ document.querySelectorAll("#linkPresets .link-chip").forEach((btn) => {
   });
 });
 
+document.querySelectorAll("#quickTemplates .link-chip").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    notifTitle.value = btn.dataset.title || "";
+    notifMessage.value = btn.dataset.msg || "";
+    if (btn.dataset.cat) notifCategory.value = btn.dataset.cat;
+    if (btn.dataset.icon) {
+      notifIcon.value = btn.dataset.icon;
+      syncEmojiChips(btn.dataset.icon);
+    }
+    if (btn.dataset.prio) setPriority(btn.dataset.prio);
+    notifUrl.value = btn.dataset.url || "";
+    notifLinkLabel.value = btn.dataset.label || "";
+    updatePreview();
+  });
+});
+
 document.getElementById("pickImageBtn").addEventListener("click", () => {
   openMediaPicker((url) => {
     if (!url) return;
