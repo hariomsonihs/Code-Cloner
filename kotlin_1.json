@@ -1,0 +1,38 @@
+{
+  "category": "Basic Programs",
+  "difficulty": "Beginner",
+  "programs": [
+    {
+      "id": "prog_hello_world",
+      "title": "Hello World Kotlin",
+      "description": "Print your first Kotlin message to the console.",
+      "category": "Basic Programs",
+      "difficulty": "Beginner",
+      "code": "fun main() {\n    println(\"Hello, Kotlin Play!\")\n}",
+      "expectedOutput": "Hello, Kotlin Play!",
+      "explanation": "main() is the entry point of every Kotlin program and println() prints text with a newline.",
+      "relatedTopics": [
+        "Basics",
+        "Output"
+      ],
+      "isFeatured": true,
+      "order": 1
+    },
+    {
+      "id": "prog_even_odd",
+      "title": "Check Even or Odd",
+      "description": "Determine whether a number is even or odd using modulus.",
+      "category": "Basic Programs",
+      "difficulty": "Beginner",
+      "code": "fun main() {\n    val num = 14\n    val type = if (num % 2 == 0) \"Even\" else \"Odd\"\n    println(\"$num is $type\")\n}",
+      "expectedOutput": "14 is Even",
+      "explanation": "In Kotlin, if can be used as an expression that returns a value.",
+      "relatedTopics": [
+        "Operators",
+        "Conditionals"
+      ],
+      "isFeatured": false,
+      "order": 2
+    }
+  ]
+}
